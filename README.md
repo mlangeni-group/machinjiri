@@ -76,12 +76,12 @@ Refresh `http://localhost:3000`. The route matches `GET /`, runs the function, a
 
 ## 4. Move the page into a controller
 
-As an app grows, it is useful to move request handling out of the route file. Create `app/Controllers/HomeController.php`:
+As an app grows, it is useful to move request handling out of the route file. Create `app/Http/ControllersHomeController.php`:
 
 ```php
 <?php
 
-namespace App\Controllers;
+namespace App\Http\Controllers;
 
 use Mlangeni\Machinjiri\Core\Artisans\Base\AbstractController;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
@@ -104,7 +104,7 @@ Update the route in `routes/web.php` to point to this controller:
 ```php
 <?php
 
-use App\Controllers\HomeController;
+use App\Http\Controllers\HomeController;
 use Mlangeni\Machinjiri\Core\Routing\Router;
 
 Router::get('/', [HomeController::class, 'index'], 'home');
