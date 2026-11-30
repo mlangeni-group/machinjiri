@@ -153,8 +153,8 @@ EOT;
      */
     private function createMiddleware(string $className): bool
     {
-        $namespace = 'App\\Middleware';
-        $filePath = $this->basePath . 'Middleware/' . $className . '.php';
+        $namespace = 'App\\Http\\Middleware';
+        $filePath = $this->basePath . 'Http/Middleware/' . $className . '.php';
         
         $template = <<<EOT
 <?php
@@ -210,8 +210,8 @@ EOT;
      */
     private function createController(string $className): bool
     {
-        $namespace = 'App\\Controllers';
-        $filePath = $this->basePath . 'Controllers/' . $className . '.php';
+        $namespace = 'App\\Http\Controllers';
+        $filePath = $this->basePath . 'Http/Controllers/' . $className . '.php';
         
         $template = <<<EOT
 <?php
