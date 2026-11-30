@@ -3,32 +3,17 @@
 ## Development Setup
 
 ### Prerequisites
-- PHP 8.2 or higher
+- PHP 8.4 or higher
 - Composer
 - Git
-- Docker & Docker Compose (optional)
 
 ### Installation
 
-#### Using Docker (Recommended)
-```bash
-git clone https://github.com/machinjiri/framework.git
-cd framework
-docker-compose up -d
-docker-compose exec php composer install
-```
-
 #### Local Development
 ```bash
-git clone https://github.com/machinjiri/framework.git
-cd framework
+git clone https://github.com/mlangeni-group/machinjiri.git
+cd machinjiri
 composer install
-```
-
-### Environment Configuration
-```bash
-cp .env.example .env
-php artisan key:generate
 ```
 
 ## Testing
@@ -166,7 +151,6 @@ SESSION_DRIVER=cookie
 ## Documentation
 
 - **API Documentation**: See [README.md](README.md)
-- **Architecture Guide**: See [ARCHITECTURE.md](docs/ARCHITECTURE.md) (if available)
 - **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Debugging
@@ -178,34 +162,8 @@ APP_DEBUG=true
 
 ### View Logs
 ```bash
-tail -f storage/logs/app.log
+tail -f storage/logs/
 ```
-
-### Database Debugging
-```php
-// Enable query logging
-DB::listen(function($query) {
-    echo $query->sql;
-    echo $query->bindings;
-});
-```
-
-## Deployment
-
-### Production Build
-```bash
-composer install --no-dev --optimize-autoloader
-php artisan config:cache
-php artisan view:cache
-php artisan route:cache
-```
-
-### Using Docker
-```bash
-docker build --target production -t machinjiri:latest .
-docker run -p 8000:8000 machinjiri:latest
-```
-
 ## Getting Help
 
 - **Issues**: Report bugs on [GitHub Issues](https://github.com/machinjiri/framework/issues)
@@ -214,4 +172,4 @@ docker run -p 8000:8000 machinjiri:latest
 
 ## License
 
-This project is licensed under the MIT License - see [LICENSE](LICENSE) file for details.
+This project is licensed under the proprietary License - see [LICENSE](LICENSE) file for details.
