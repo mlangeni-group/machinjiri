@@ -31,6 +31,9 @@ class View
     protected array $parentSections = [];
     protected array $sectionStack = [];
     protected int $renderDepth = 0;
+    protected int $includeDepth = 0;
+    protected array $openStacks = [];
+    protected array $openOutputBuffers = [];
 
     // =====================================================================
     // Static API
@@ -177,6 +180,9 @@ class View
         if ($this->renderDepth >= self::MAX_RENDER_DEPTH) {
             throw new ViewEngineException("Max render depth exceeded for view: {$this->view}");
         }
+        if ($this->renderDepth === 0) {
+            ViewConfig::flushStacks();
+        }
         $this->renderDepth++;
 
         self::$instanceStack[] = $this;
@@ -210,14 +216,9 @@ class View
 
             return $content;
         } finally {
-            // Close any dangling section buffers before unwinding.
-            while (!empty($this->sectionStack)) {
-                $this->endSectionInternal();
-            }
-            // Close any dangling stack buffers.
-            while (!empty($this->openStacks)) {
-                $op = array_pop($this->openStacks);
-                ob_end_clean(); // discard partial stack content on error
+            // Close output buffers in reverse-opening order.
+            while (!empty($this->openOutputBuffers)) {
+                $this->closeDanglingOutputBuffer();
             }
             array_pop(self::$instanceStack);
             $this->renderDepth--;
@@ -250,9 +251,7 @@ class View
             return $this->render();
         } catch (\Throwable $e) {
             error_log('[View::__toString] ' . $e->getMessage());
-            return '<!-- View render error: '
-                 . htmlspecialchars($e->getMessage(), ENT_QUOTES)
-                 . ' -->';
+            return '<!-- View render error -->';
         }
     }
 
@@ -274,6 +273,7 @@ class View
 
         $this->sectionStack[] = $name;
         ob_start();
+        $this->openOutputBuffers[] = ['kind' => 'section', 'name' => $name];
     }
 
     protected function endSectionInternal(): void
@@ -282,8 +282,18 @@ class View
             // Nothing to close; be forgiving if called from cleanup.
             return;
         }
+        if (empty($this->openOutputBuffers)
+            || $this->openOutputBuffers[count($this->openOutputBuffers) - 1]['kind'] !== 'section'
+        ) {
+            throw new ViewEngineException('Unbalanced section/stack directives');
+        }
         $name = array_pop($this->sectionStack);
-        $this->sections[$name] = ob_get_clean();
+        $content = '';
+        if (ob_get_level() > 0) {
+            $content = (string) ob_get_clean();
+        }
+        $this->sections[$name] = $content;
+        array_pop($this->openOutputBuffers);
     }
 
     protected function yieldInternal(string $name): void
@@ -312,10 +322,10 @@ class View
     protected function includeInternal(string $view, array $data = []): void
     {
         $view = trim($view, '\'"');
-
-        if (is_string($data) && str_starts_with($data, '[')) {
-            $data = json_decode($data, true) ?? [];
+        if ($this->includeDepth >= self::MAX_RENDER_DEPTH) {
+            throw new ViewEngineException("Max include depth exceeded for view: {$view}");
         }
+        $this->includeDepth++;
 
         // Fresh shared data + parent data + explicit overrides.
         $merged = array_merge(ViewConfig::$shared, $this->data, $data);
@@ -335,6 +345,7 @@ class View
                     $this->endSectionInternal();
                 }
             }
+            $this->includeDepth--;
         }
     }
 
@@ -353,31 +364,31 @@ class View
     protected function pushInternal(string $name): void
     {
         ViewConfig::ensureStack($name);
+        $this->openStacks[] = ['name' => $name, 'mode' => 'push'];
         ob_start();
+        $this->openOutputBuffers[] = ['kind' => 'push', 'name' => $name];
     }
 
     protected function endPushInternal(): void
     {
-        $content = ob_get_clean();
-        // We don't know the stack name here; track it via a local stack.
-        // To keep things simple, we store the last opened stack.
         if (empty($this->openStacks)) {
-            $this->openStacks = [];
+            return;
         }
-        // Placeholder — see openStacks handling below.
+        $op = array_pop($this->openStacks);
+        if (empty($this->openOutputBuffers) || $this->openOutputBuffers[count($this->openOutputBuffers) - 1]['kind'] !== 'push') {
+            throw new ViewEngineException('Unbalanced @push/@endpush directives');
+        }
+        array_pop($this->openOutputBuffers);
+        $content = ob_get_level() > 0 ? (string) ob_get_clean() : '';
+        ViewConfig::$stacks[$op['name']]['push'][] = $content;
     }
-
-    /**
-     * Pending stack operations. Because @push/@endpush delimit a buffer
-     * without passing the name to endPush, we track the name on a stack.
-     */
-    protected array $openStacks = [];
 
     protected function prependInternal(string $name): void
     {
         ViewConfig::ensureStack($name);
         $this->openStacks[] = ['name' => $name, 'mode' => 'prepend'];
         ob_start();
+        $this->openOutputBuffers[] = ['kind' => 'prepend', 'name' => $name];
     }
 
     protected function endPrependInternal(): void
@@ -386,12 +397,12 @@ class View
             return;
         }
         $op = array_pop($this->openStacks);
-        $content = ob_get_clean();
-        if ($op['mode'] === 'prepend') {
-            array_unshift(ViewConfig::$stacks[$op['name']]['prepend'], $content);
-        } else {
-            ViewConfig::$stacks[$op['name']]['push'][] = $content;
+        if (empty($this->openOutputBuffers) || $this->openOutputBuffers[count($this->openOutputBuffers) - 1]['kind'] !== 'prepend') {
+            throw new ViewEngineException('Unbalanced @prepend/@endprepend directives');
         }
+        array_pop($this->openOutputBuffers);
+        $content = ob_get_level() > 0 ? (string) ob_get_clean() : '';
+        array_unshift(ViewConfig::$stacks[$op['name']]['prepend'], $content);
     }
 
     protected function stackInternal(string $name): void
@@ -400,6 +411,23 @@ class View
         $stack = ViewConfig::$stacks[$name];
         echo implode('', $stack['prepend']);
         echo implode('', $stack['push']);
+    }
+
+    protected function closeDanglingOutputBuffer(): void
+    {
+        if (empty($this->openOutputBuffers)) {
+            return;
+        }
+
+        $buffer = array_pop($this->openOutputBuffers);
+        if ($buffer['kind'] === 'section') {
+            array_pop($this->sectionStack);
+        } else {
+            array_pop($this->openStacks);
+        }
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
     }
 
     // =====================================================================

@@ -185,9 +185,25 @@ class ViewRenderer
      */
     public function warmCache(?string $subPath = null): int
     {
-        $root = $subPath !== null
-            ? rtrim(ViewConfig::getBasePath(), '/\\') . DIRECTORY_SEPARATOR . trim($subPath, '/\\')
-            : ViewConfig::getBasePath();
+        $base = rtrim(ViewConfig::getBasePath(), '/\\') . DIRECTORY_SEPARATOR;
+        if ($subPath !== null) {
+            $relative = str_replace(['/', '\\'], DIRECTORY_SEPARATOR, trim($subPath, '/\\'));
+            $root = realpath($base . $relative);
+            if ($root === false || !is_dir($root)) {
+                return 0;
+            }
+
+            $realBase = realpath($base);
+            if ($realBase === false) {
+                return 0;
+            }
+            $realBase = rtrim($realBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+            if (strncmp($root, $realBase, strlen($realBase)) !== 0) {
+                return 0;
+            }
+        } else {
+            $root = $base;
+        }
 
         if (!is_dir($root)) {
             return 0;

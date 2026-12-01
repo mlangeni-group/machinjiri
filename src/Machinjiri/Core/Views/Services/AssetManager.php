@@ -85,12 +85,22 @@ class AssetManager implements AssetManagerInterface
         $attrs = '';
         foreach ($attributes as $key => $value) {
             if (is_int($key)) {
-                $attrs .= ' ' . htmlspecialchars((string)$value, ENT_QUOTES);
+                $attribute = (string)$value;
+                if (!preg_match('/^[A-Za-z_:][A-Za-z0-9_.:-]*$/', $attribute)) {
+                    throw new MachinjiriException("Invalid HTML attribute name: {$attribute}");
+                }
+                $attrs .= ' ' . htmlspecialchars($attribute, ENT_QUOTES);
             } elseif (is_bool($value)) {
+                if (!preg_match('/^[A-Za-z_:][A-Za-z0-9_.:-]*$/', (string)$key)) {
+                    throw new MachinjiriException("Invalid HTML attribute name: {$key}");
+                }
                 if ($value) {
                     $attrs .= ' ' . htmlspecialchars((string)$key, ENT_QUOTES);
                 }
             } else {
+                if (!preg_match('/^[A-Za-z_:][A-Za-z0-9_.:-]*$/', (string)$key)) {
+                    throw new MachinjiriException("Invalid HTML attribute name: {$key}");
+                }
                 $attrs .= sprintf(
                     ' %s="%s"',
                     htmlspecialchars((string)$key, ENT_QUOTES),
