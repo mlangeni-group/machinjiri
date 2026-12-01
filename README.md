@@ -1,4 +1,4 @@
-# Machinjiri
+# Machinjiri - Cinnamon
 
 **A modern PHP framework for people who want to ship.**
 
