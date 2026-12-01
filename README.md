@@ -1,62 +1,67 @@
-# Machinjiri PHP Framework - Cinnamon
+# Machinjiri
 
-Machinjiri is a PHP framework for building web applications, APIs, and internal tools. This guide is written as a first project tutorial: install Machinjiri, run an app, add a route, and render a page.
+**A modern PHP framework for people who want to ship.**
 
-![Machinjiri PHP Framework](https://img.shields.io/badge/Machinjiri-PHP_Framework-6C2EB9?logo=php&logoColor=white)
-![Cinnamon](https://img.shields.io/badge/Cinnamon-2.3.6-2563EB)
-![PHP ^8.4](https://img.shields.io/badge/PHP-%5E8.4-777BB4?logo=php&logoColor=white)
-![Composer 2.0+](https://img.shields.io/badge/Composer-2.0%2B-885630?logo=composer&logoColor=white)
-![Proprietary license](https://img.shields.io/badge/License-Proprietary-lightgrey)
+Machinjiri gives you the structure to build web apps and APIs without drowning in boilerplate: expressive routing, a focused MVC layer, a compiled template engine, database tools, background jobs, scheduling, and integrations in one PHP-native toolkit.
 
-## What you'll build
+[![PHP ^8.4](https://img.shields.io/badge/PHP-%5E8.4-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![Composer](https://img.shields.io/badge/Composer-2.0%2B-885630?logo=composer&logoColor=white)](https://getcomposer.org/)
+[![License](https://img.shields.io/badge/license-proprietary-lightgrey)](LICENSE)
 
-By the end of this tutorial, your app will respond to `/` with a page that is rendered from a view template. You will learn how routes, controllers, and views work together.
+```php
+Router::get('/', [HomeController::class, 'index'], 'home');
+Router::get('/hello/{name}', [HomeController::class, 'greeting'], 'greeting');
 
-## Before you begin
+Router::dispatch();
+```
 
-You will need:
+## Why Machinjiri
 
-- PHP 8.4 or newer
-- Composer 2.0 or newer
-- A terminal and a code editor
+- **Fast to learn** — predictable conventions and a small surface area.
+- **Built for real apps** — routing, middleware, views, database, queues, mail, and scheduler.
+- **Developer-friendly CLI** — scaffold applications and move from idea to running code quickly.
+- **PHP-first** — a familiar, dependency-light experience for PHP 8.4 developers.
+- **Safe-by-default views** — template expressions are HTML-escaped automatically.
 
-Machinjiri also uses PHP extensions including PDO, cURL, JSON, and OpenSSL. Some features need additional extensions, such as LDAP or FTP.
+## Start building
 
-## 1. Create a new application
+### Requirements
 
-Install the Machinjiri installer globally with Composer:
+| Requirement | Version |
+| --- | --- |
+| PHP | 8.4 or newer |
+| Composer | 2.0 or newer |
+
+Machinjiri uses common PHP extensions such as PDO, cURL, JSON, and OpenSSL. FTP and LDAP integrations require their respective PHP extensions. Database access also requires a supported PDO driver.
+
+### Create an application
+
+Install the Machinjiri installer:
 
 ```bash
 composer global require machinjiri/installer
 ```
 
-Create a project. You can replace `hello-machinjiri` with your preferred project name:
+Create a project:
 
 ```bash
 machinjiri create hello-machinjiri
-```
-
-Follow the installer's prompts, then change into the new project directory:
-
-```bash
 cd hello-machinjiri
 ```
 
-If your terminal cannot find the `machinjiri` command, make sure Composer's global vendor `bin` directory is on your `PATH`.
+If the `machinjiri` command is not found, add Composer's global `bin` directory to your `PATH`.
 
-## 2. Start the development server
-
-Run the app's local development server:
+### Run it
 
 ```bash
 php artisan run:dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. Keep the terminal open while you work; it displays server output. Press `Ctrl+C` to stop it.
+Open <http://localhost:3000>. The development server stays attached to your terminal; press `Ctrl+C` to stop it.
 
-## 3. Add your first route
+## Your first request
 
-A route connects a URL to the code that handles a request. Open `routes/web.php` and add a route for the home page:
+Add a route in `routes/web.php`:
 
 ```php
 <?php
@@ -70,13 +75,17 @@ Router::get('/', function () {
 Router::dispatch();
 ```
 
-Refresh `http://localhost:3000`. The route matches `GET /`, runs the function, and sends the returned HTML to the browser. The optional name, `home`, lets you refer to this route elsewhere in your app.
+That is enough for a first response. A named route can also be reused throughout the application:
 
-> If your generated `routes/web.php` already dispatches routes, keep that existing `Router::dispatch()` call and add only the `Router::get(...)` definition.
+```php
+$homeUrl = Router::route('home');
+```
 
-## 4. Move the page into a controller
+## Controllers and views
 
-As an app grows, it is useful to move request handling out of the route file. Create `app/Http/ControllersHomeController.php`:
+Keep route definitions focused and move application logic into controllers.
+
+Create `app/Http/Controllers/HomeController.php`:
 
 ```php
 <?php
@@ -92,37 +101,28 @@ class HomeController extends AbstractController
     public function index(HttpRequest $request, HttpResponse $response): string
     {
         return $this->view('home', [
-            'title' => 'My first Machinjiri page',
-            'message' => 'You have connected a route, controller, and view.',
+            'title' => 'Hello, Machinjiri',
+            'message' => 'Your first page is live.',
         ]);
     }
 }
 ```
 
-Update the route in `routes/web.php` to point to this controller:
+Point the home route to the controller:
 
 ```php
-<?php
-
 use App\Http\Controllers\HomeController;
-use Mlangeni\Machinjiri\Core\Routing\Router;
 
 Router::get('/', [HomeController::class, 'index'], 'home');
-
-Router::dispatch();
 ```
-
-The router creates the controller and passes it the current request and response. `AbstractController` provides the `view()` helper, which renders a template and returns its HTML.
-
-## 5. Create a view
 
 Create `resources/views/home.view.php`:
 
 ```html
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }}</title>
 </head>
@@ -135,103 +135,133 @@ Create `resources/views/home.view.php`:
 </html>
 ```
 
-The `{{ ... }}` syntax prints and HTML-escapes a value, which is the safe default for text. The controller passes `$title` and `$message` to the view as an array. Save the files and refresh the browser to see the finished page.
+`{{ $title }}` renders and HTML-escapes a value. Use `{!! $html !!}` only when you intentionally need to render trusted, already-sanitized HTML.
 
-Your app's request flow is now:
+## Routes that do more
 
-1. The browser requests `/`.
-2. The router matches the request to `HomeController::index`.
-3. The controller passes data to the `home` view.
-4. The view renders HTML for the browser.
-
-## 6. Add another page
-
-You can add a second route that accepts a URL parameter. Add this method to `HomeController`:
+Route parameters are passed to controller methods:
 
 ```php
-public function greeting(HttpRequest $request, HttpResponse $response, string $name): string
+class HomeController extends AbstractController
 {
-    return $this->view('greeting', ['name' => $name]);
+    public function greeting(
+        HttpRequest $request,
+        HttpResponse $response,
+        string $name
+    ): string {
+        return $this->view('greeting', ['name' => $name]);
+    }
 }
-```
 
-Register the route in `routes/web.php`:
-
-```php
 Router::get('/hello/{name}', [HomeController::class, 'greeting'], 'greeting');
 ```
 
-Create `resources/views/greeting.view.php`:
+Visit <http://localhost:3000/hello/Ada>.
 
-```html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Hello</title>
-</head>
-<body>
-    <h1>Hello, {{ $name }}!</h1>
-    <p><a href="/">Back to the home page</a></p>
-</body>
-</html>
+Common routing options include:
+
+```php
+Router::get('/users', $handler);
+Router::post('/users', $handler);
+Router::put('/users/{id}', $handler);
+Router::delete('/users/{id}', $handler);
+Router::group(['prefix' => '/api'], function () {
+    Router::get('/status', $handler);
+});
+Router::fallback($handler);
+Router::resource('posts', PostsController::class);
 ```
 
-Visit `http://localhost:3000/hello/Ada` to try it. The `{name}` part of the route is passed to the controller method, and the view escapes it when displaying it.
+## Everyday commands
 
-## Everyday development
-
-From your application directory:
+Run these from the application directory:
 
 ```bash
-# See the commands available in this app
+# Discover available Artisan commands
 php artisan list
+
+# Start the development server
+php artisan run:dev
 
 # Run the test suite
 composer test
+
+# Check framework conventions and application code
+php artisan advocate
 ```
 
-If you change a route or view and do not see the change in your browser, check that the development server is still running and reload the page. If a command is not recognized, run it from the application directory and confirm the project dependencies were installed.
+## Toolkit
 
-## Where to go next
+| Area | What you can build |
+| --- | --- |
+| Routing | HTTP methods, parameters, named routes, route groups, middleware, CORS |
+| Views | Compiled templates, layouts, sections, includes, stacks, and directives |
+| Database | Query builder, migrations, schema builder, seeders, and factories |
+| Security | Sessions, cookies, password hashing, CSRF protection, encryption |
+| Jobs | Queues, delayed work, bulk dispatching, and queue workers |
+| Scheduling | Repeating and persistent scheduled tasks |
+| Integrations | Mail, SMS, webhooks, Redis, FTP storage, and more |
 
-Machinjiri includes tools for building beyond this first page:
+Keep secrets and environment-specific configuration in `.env`, and keep application code in `app/`, routes in `routes/`, templates in `resources/views/`, and database definitions in `database/`.
 
-- **Routing:** HTTP methods, route parameters, groups, middleware, named routes, and CORS
-- **Views:** layouts, sections, includes, and template directives
-- **Database:** query builder, migrations, schema builder, seeders, and factories
-- **Security:** sessions, cookies, password hashing, CSRF protection, and encryption
-- **Queues and scheduling:** background jobs, queue workers, and persistent scheduled tasks
-- **Integrations:** webhooks, SMS transports, mail, Redis, and FTP storage
+## Database
 
-Explore the generated `app/`, `config/`, `database/`, `resources/`, and `routes/` directories as you build. Keep credentials and environment-specific settings in your `.env` file rather than hard-coding them in controllers or views.
+Database-backed features use MySQL, PostgreSQL, or SQLite. Install the appropriate PDO driver and configure the connection in `.env`:
 
-## System requirements
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=machinjiri
+DB_USERNAME=root
+DB_PASSWORD=
+```
 
-- **PHP:** 8.4 or newer (`^8.4` in Composer)
-- **Composer:** 2.0 or newer
-- **Required PHP extensions:** PDO, cURL, JSON, and OpenSSL
-- **Optional extensions:** FTP for FTP filesystem support; LDAP for LDAP integration
-- **Database options:** MySQL 5.7+, PostgreSQL 10+, or SQLite 3+
+SQLite and MySQL/PostgreSQL versions supported by Machinjiri depend on their respective PHP PDO drivers and server versions.
 
-The database is only needed when your app uses database-backed features.
+## Project structure
+
+```text
+app/          Application classes and HTTP logic
+config/       Framework and service configuration
+database/     Migrations, seeders, and factories
+resources/    Views and frontend assets
+routes/       Web and application route definitions
+storage/      Cached, generated, and runtime files
+tests/        PHPUnit tests
+public/       Web document root
+```
 
 ## Documentation
 
-The beginner-to-advanced wiki is available in [Machinjiri Wiki Documentation](https://github.com/mlangeni-group/machinjiri/wiki/). Start with [Getting Started](https://github.com/mlangeni-group/machinjiri/wiki/Getting-Started), then follow the topic links from its home page.
+- [Machinjiri Wiki](https://github.com/mlangeni-group/machinjiri/wiki/)
+- [Getting Started](https://github.com/mlangeni-group/machinjiri/wiki/Getting-Started)
+- [Report an issue](https://github.com/mlangeni/machinjiri/issues)
+- [Start a discussion](https://github.com/mlangeni/machinjiri/discussions)
+
+## Contributing
+
+We welcome bug reports, documentation improvements, and well-tested pull requests.
+
+1. Fork the repository.
+2. Create a focused branch.
+3. Add or update tests for behavioral changes.
+4. Run the relevant test suite.
+5. Open a pull request with a clear description and reproduction steps.
+
+```bash
+composer install
+composer test
+```
+
+Please keep pull requests narrow and preserve the framework's existing conventions.
 
 ## License
 
-Machinjiri is distributed under a **proprietary license**. See [LICENSE](LICENSE) for details.
+Machinjiri is distributed under a **proprietary license**. See [LICENSE](LICENSE) for full terms.
 
-## Help and support
+## Support
 
-- [Report a bug or request a feature](https://github.com/mlangeni/machinjiri/issues)
-- [Ask a question or share ideas](https://github.com/mlangeni/machinjiri/discussions)
 - Email: [precious.lyson@gmail.com](mailto:precious.lyson@gmail.com)
-
-## Authors
-
-- **Precious Lyson** — [GitHub](https://github.com/precious-lyson)
-- **Mlangeni Group** — [Website](https://www.facebook.com/profile.php?id=61590389113242)
+- GitHub: [@precious-lyson](https://github.com/precious-lyson)
+- Organization: [Mlangeni Group](https://www.facebook.com/profile.php?id=61590389113242)

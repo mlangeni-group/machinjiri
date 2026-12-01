@@ -88,6 +88,7 @@ class FtpAdapter implements FileSystem
     }
 
     /**
+     * @return resource
      * @throws MachinjiriException
      */
     public function readStream(string $path)
@@ -124,14 +125,76 @@ class FtpAdapter implements FileSystem
     }
 
     /**
+     * @param resource $resource
      * @throws MachinjiriException
      */
     public function writeStream(string $path, $resource, array $config = []): bool
     {
+        if (!is_resource($resource)) {
+            throw new MachinjiriException('Stream must be a valid resource', 400);
+        }
+
         $remote = $this->absolute($path);
         if (!ftp_fput($this->connection, $remote, $resource, FTP_BINARY)) {
             throw new MachinjiriException("Failed to write stream to FTP file: {$path}", 500);
         }
+        if (isset($config['visibility'])) {
+            $this->setVisibility($path, $config['visibility']);
+        }
+        return true;
+    }
+
+    public function append(string $path, string $contents, array $config = []): bool
+    {
+        $temp = tmpfile();
+        if ($temp === false) {
+            throw new MachinjiriException('Unable to create temporary stream for FTP append', 500);
+        }
+
+        try {
+            if (fwrite($temp, $contents) !== strlen($contents)) {
+                throw new MachinjiriException("Failed to stage FTP append for {$path}", 500);
+            }
+            return $this->appendFromStream($path, $temp, $config);
+        } finally {
+            fclose($temp);
+        }
+    }
+
+    /**
+     * @param resource $resource
+     */
+    public function appendStream(string $path, $resource, array $config = []): bool
+    {
+        if (!is_resource($resource)) {
+            throw new MachinjiriException('Stream must be a valid resource', 400);
+        }
+
+        $temp = tmpfile();
+        if ($temp === false) {
+            throw new MachinjiriException('Unable to create temporary stream for FTP append', 500);
+        }
+
+        try {
+            if (stream_copy_to_stream($resource, $temp) === false) {
+                throw new MachinjiriException("Failed to stage FTP append stream for {$path}", 500);
+            }
+            return $this->appendFromStream($path, $temp, $config);
+        } finally {
+            fclose($temp);
+        }
+    }
+
+    /**
+     * @param resource $resource
+     */
+    private function appendFromStream(string $path, $resource, array $config): bool
+    {
+        $meta = stream_get_meta_data($resource);
+        if (!ftp_append($this->connection, $this->absolute($path), $meta['uri'], FTP_BINARY)) {
+            throw new MachinjiriException("Failed to append to FTP file: {$path}", 500);
+        }
+
         if (isset($config['visibility'])) {
             $this->setVisibility($path, $config['visibility']);
         }

@@ -6,7 +6,7 @@ use Mlangeni\Machinjiri\Core\FileSystem\Contracts\FileSystem as FileSystemContra
 
 class FileSystem implements FileSystemContract
 {
-    protected FileSystemContract $adapter;
+    private readonly FileSystemContract $adapter;
 
     public function __construct(FileSystemContract $adapter)
     {
@@ -18,9 +18,25 @@ class FileSystem implements FileSystemContract
         return $this->adapter->read($path);
     }
 
+    /**
+     * @return resource
+     */
     public function readStream(string $path)
     {
         return $this->adapter->readStream($path);
+    }
+
+    public function append(string $path, string $contents, array $config = []): bool
+    {
+        return $this->adapter->append($path, $contents, $config);
+    }
+
+    /**
+     * @param resource $resource
+     */
+    public function appendStream(string $path, $resource, array $config = []): bool
+    {
+        return $this->adapter->appendStream($path, $resource, $config);
     }
 
     public function write(string $path, string $contents, array $config = []): bool
@@ -28,6 +44,9 @@ class FileSystem implements FileSystemContract
         return $this->adapter->write($path, $contents, $config);
     }
 
+    /**
+     * @param resource $resource
+     */
     public function writeStream(string $path, $resource, array $config = []): bool
     {
         return $this->adapter->writeStream($path, $resource, $config);
@@ -78,6 +97,9 @@ class FileSystem implements FileSystemContract
         return $this->adapter->setVisibility($path, $visibility);
     }
 
+    /**
+     * @deprecated Use the filesystem facade methods instead.
+     */
     public function getAdapter(): FileSystemContract
     {
         return $this->adapter;

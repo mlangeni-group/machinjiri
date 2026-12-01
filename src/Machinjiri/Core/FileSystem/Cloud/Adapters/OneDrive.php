@@ -106,7 +106,7 @@ class OneDrive extends CloudAdapter
         return $this->client->stream('GET', $this->itemsUrl($id, ['content' => '']));
     }
 
-    protected function uploadContents(string $path, string $contents): void
+    protected function uploadContents(string $path, string $contents, array $config = []): void
     {
         $parentId = $this->resolveParent($path);
         $name     = $this->basename($path);
