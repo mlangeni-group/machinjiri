@@ -72,6 +72,10 @@ class LocalAdapter implements FileSystem
         return $content;
     }
 
+    /**
+     * @return resource
+     * @throws MachinjiriException
+     */
     public function readStream(string $path)
     {
         $abs = $this->absolute($path);
@@ -105,10 +109,16 @@ class LocalAdapter implements FileSystem
         return true;
     }
 
-    
-
+    /**
+     * @param resource $resource
+     * @throws MachinjiriException
+     */
     public function writeStream(string $path, $resource, array $config = []): bool
     {
+        if (!is_resource($resource)) {
+            throw new MachinjiriException('Stream must be a valid resource', 400);
+        }
+
         $abs = $this->absolute($path);
         $this->ensureDirectory(dirname($abs));
 
@@ -318,6 +328,10 @@ class LocalAdapter implements FileSystem
      */
     public function appendStream(string $path, $resource, array $config = []): bool
     {
+        if (!is_resource($resource)) {
+            throw new MachinjiriException('Stream must be a valid resource', 400);
+        }
+
         $abs = $this->absolute($path);
         $this->ensureDirectory(dirname($abs));
 

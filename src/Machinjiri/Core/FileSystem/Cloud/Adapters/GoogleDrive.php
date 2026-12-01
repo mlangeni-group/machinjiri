@@ -83,7 +83,16 @@ class GoogleDrive extends CloudAdapter
     protected function uploadStream(string $path, $resource, array $config = []): void
     {
         $parentId = $this->resolveParent($path);
-        $name     = $this->basename($path);
+        $name = $this->basename($path);
+        $conflict = $config['conflict'] ?? self::CONFLICT_REPLACE;
+
+        if ($conflict === self::CONFLICT_REPLACE && isset($this->idCache[$path])) {
+            $this->removePath($path);
+        } elseif ($conflict === self::CONFLICT_FAIL && $this->exists($path)) {
+            $this->fail("File already exists: {$path}", 409);
+        } elseif ($conflict === self::CONFLICT_RENAME && $this->exists($path)) {
+            $name = $this->uniqueName($parentId, $name);
+        }
 
         // 1) Start a resumable session.
         $start = $this->client->send('POST',

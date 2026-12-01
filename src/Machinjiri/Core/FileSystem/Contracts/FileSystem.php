@@ -17,10 +17,32 @@ interface FileSystem
      * Read file contents as a stream resource.
      *
      * @param string $path
-     * @return resource
+     * @return resource Readable stream positioned at the beginning.
      * @throws \Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException
      */
     public function readStream(string $path);
+
+    /**
+     * Append string contents to a file, creating it if it does not exist.
+     *
+     * @param string $path
+     * @param string $contents
+     * @param array $config
+     * @return bool
+     * @throws \Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException
+     */
+    public function append(string $path, string $contents, array $config = []): bool;
+
+    /**
+     * Append a stream resource to a file, creating it if it does not exist.
+     *
+     * @param string $path
+     * @param resource $resource
+     * @param array $config
+     * @return bool
+     * @throws \Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException
+     */
+    public function appendStream(string $path, $resource, array $config = []): bool;
 
     /**
      * Write string contents to a file.

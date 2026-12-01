@@ -97,9 +97,63 @@ abstract class CloudAdapter implements FileSystem
         return $this->fetchContents($this->normalize($path));
     }
 
+    /**
+     * @return resource
+     */
     public function readStream(string $path)
     {
         return $this->fetchStream($this->normalize($path));
+    }
+
+    public function append(string $path, string $contents, array $config = []): bool
+    {
+        $stream = $this->tempStream($contents);
+        try {
+            return $this->appendStream($path, $stream, $config);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /**
+     * @param resource $resource
+     */
+    public function appendStream(string $path, $resource, array $config = []): bool
+    {
+        if (!is_resource($resource)) {
+            $this->fail('Stream must be a valid resource', 400);
+        }
+
+        $combined = $this->tempStream();
+        try {
+            if ($this->exists($path)) {
+                $existing = $this->readStream($path);
+                try {
+                    if (stream_copy_to_stream($existing, $combined) === false) {
+                        $this->fail("Unable to read existing file while appending: {$path}");
+                    }
+                } finally {
+                    fclose($existing);
+                }
+            }
+
+            if (stream_copy_to_stream($resource, $combined) === false) {
+                $this->fail("Unable to read append stream for {$path}");
+            }
+            rewind($combined);
+
+            $stats = fstat($combined);
+            if ($stats === false) {
+                $this->fail("Unable to inspect append stream for {$path}");
+            }
+            if ($stats['size'] === 0) {
+                return $this->write($path, '', $config);
+            }
+
+            return $this->writeStream($path, $combined, $config);
+        } finally {
+            fclose($combined);
+        }
     }
 
     public function write(string $path, string $contents, array $config = []): bool
@@ -111,8 +165,15 @@ abstract class CloudAdapter implements FileSystem
         return true;
     }
 
+    /**
+     * @param resource $resource
+     */
     public function writeStream(string $path, $resource, array $config = []): bool
     {
+        if (!is_resource($resource)) {
+            $this->fail('Stream must be a valid resource', 400);
+        }
+
         $this->uploadStream($this->normalize($path), $resource, $config);
         if (isset($config['visibility'])) {
             $this->setVisibility($path, $config['visibility']);
@@ -209,10 +270,21 @@ abstract class CloudAdapter implements FileSystem
     protected function tempStream(string $contents = '')
     {
         $stream = fopen('php://temp', 'r+b');
-        if ($contents !== '') {
-            fwrite($stream, $contents);
-            rewind($stream);
+        if ($stream === false) {
+            $this->fail('Unable to create temporary stream');
         }
+
+        $offset = 0;
+        $length = strlen($contents);
+        while ($offset < $length) {
+            $written = fwrite($stream, substr($contents, $offset));
+            if ($written === false || $written === 0) {
+                fclose($stream);
+                $this->fail('Unable to write to temporary stream');
+            }
+            $offset += $written;
+        }
+        rewind($stream);
         return $stream;
     }
 
