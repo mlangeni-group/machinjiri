@@ -1,2 +1,5 @@
 /vendor/
 /tests/*
+!/tests/Unit/
+/tests/Unit/*
+!/tests/Unit/SmsTransportTest.php

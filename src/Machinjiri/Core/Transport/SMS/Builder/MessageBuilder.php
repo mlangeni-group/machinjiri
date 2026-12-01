@@ -11,6 +11,9 @@ class MessageBuilder
     public function __construct()
     {
         $this->message = new Message();
+        $this->message->from = null;
+        $this->message->encoding = null;
+        $this->message->validityPeriod = null;
         $this->message->deliveryReceipt = false;
         $this->message->options = [];
     }

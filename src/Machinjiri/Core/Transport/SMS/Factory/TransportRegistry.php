@@ -9,11 +9,12 @@ use Mlangeni\Machinjiri\Core\Transport\SMS\Idempotency\IdempotencyStore;
 use Mlangeni\Machinjiri\Core\Transport\SMS\Retry\RetryPolicy;
 use Mlangeni\Machinjiri\Core\Transport\SMS\RateLimit\RateLimiter;
 use Mlangeni\Machinjiri\Core\Artisans\Logging\Logger;
-use Mlangeni\Machinjiri\Core\Artisans\Events\EventListener;
 use Mlangeni\Machinjiri\Core\Artisans\Caching\CacheManager;
 use Mlangeni\Machinjiri\Core\Exceptions\SMSException;
 use Mlangeni\Machinjiri\Core\Transport\SMS\Transports\{
-    AfricasTalkingTransport
+    AfricasTalkingTransport,
+    TwilioTransport,
+    VonageTransport
 };
 
 class TransportRegistry
@@ -28,6 +29,8 @@ class TransportRegistry
         $this->container = $container;
         // Register built-in drivers
         $this->register('africastalking', AfricasTalkingTransport::class);
+        $this->register('twilio', TwilioTransport::class);
+        $this->register('vonage', VonageTransport::class);
     }
 
     public function register(string $driver, string $class): void
