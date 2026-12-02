@@ -178,20 +178,7 @@ abstract class FormRequest
         }
 
         foreach ($this->rules() as $field => $ruleString) {
-            $rules = explode('|', $ruleString);
-            foreach ($rules as $rule) {
-                $params = [];
-                if (strpos($rule, ':') !== false) {
-                    [$ruleName, $paramStr] = explode(':', $rule, 2);
-                    $params = explode(',', $paramStr);
-                    $rule = $ruleName;
-                }
-                if (in_array($rule, ['file', 'image', 'mimes', 'maxSize', 'minSize', 'dimensions'])) {
-                    $this->validator->addRule($field, $rule, ...$params);
-                } else {
-                    $this->validator->addRule($field, $rule, ...$params);
-                }
-            }
+            $this->validator->addRules($field, $ruleString);
         }
 
         $valid = $this->validator->validate();
@@ -227,8 +214,56 @@ abstract class FormRequest
      */
     public function redirectBack(): HttpResponse
     {
-        $referer = $this->httpRequest->getReferer() ?: '/';
+        $referer = $this->safeReferer();
         return $this->httpResponse->redirect($referer);
+    }
+
+    private function safeReferer(): string
+    {
+        $referer = trim($this->httpRequest->getReferer());
+        if ($referer === '' || str_starts_with($referer, '//')) {
+            return '/';
+        }
+        if (str_starts_with($referer, '/')) {
+            return $referer;
+        }
+
+        $parts = parse_url($referer);
+        if (!is_array($parts) || !isset($parts['host'])) {
+            return '/';
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return '/';
+        }
+
+        $expectedAuthority = (string) (
+            $this->httpRequest->getServerParam('HTTP_HOST')
+            ?? $this->httpRequest->getServerParam('SERVER_NAME')
+            ?? ''
+        );
+        $expectedHost = $this->normalizeHost($expectedAuthority);
+        $actualHost = strtolower(rtrim((string) $parts['host'], '.'));
+
+        if ($expectedHost === '' || $actualHost !== $expectedHost) {
+            return '/';
+        }
+
+        $path = $parts['path'] ?? '/';
+        $query = isset($parts['query']) ? '?' . $parts['query'] : '';
+        return $path . $query;
+    }
+
+    private function normalizeHost(string $authority): string
+    {
+        $authority = trim($authority);
+        if ($authority === '') {
+            return '';
+        }
+
+        $parts = parse_url(str_contains($authority, '://') ? $authority : '//' . $authority);
+        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        return strtolower(rtrim((string) $host, '.'));
     }
 
     /**

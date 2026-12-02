@@ -69,14 +69,14 @@ class View
         return self::getAssetManager()->asset($path);
     }
 
-    public static function style(string $path, array $attributes = []): void
+    public static function style(string $path, array $attributes = []): string
     {
-        self::getAssetManager()->style($path, $attributes);
+        return self::getAssetManager()->style($path, $attributes);
     }
 
-    public static function script(string $path, array $attributes = []): void
+    public static function script(string $path, array $attributes = []): string
     {
-        self::getAssetManager()->script($path, $attributes);
+        return self::getAssetManager()->script($path, $attributes);
     }
 
     public static function make(string $view, array $data = []): self

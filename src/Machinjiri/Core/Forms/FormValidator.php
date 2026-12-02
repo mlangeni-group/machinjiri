@@ -3,6 +3,7 @@
 namespace Mlangeni\Machinjiri\Core\Forms;
 
 use Mlangeni\Machinjiri\Core\Forms\RuleBuilder;
+use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 
 class FormValidator
 {
@@ -60,6 +61,20 @@ class FormValidator
     return $this;
   }
 
+  public function addRules(string $field, string $rules): self
+  {
+    foreach (explode('|', $rules) as $rule) {
+      $params = [];
+      if (strpos($rule, ':') !== false) {
+        [$ruleName, $paramString] = explode(':', $rule, 2);
+        $params = explode(',', $paramString);
+        $rule = $ruleName;
+      }
+      $this->addRule($field, trim($rule), ...$params);
+    }
+    return $this;
+  }
+
   public function validate(): bool
   {
     $this->errors = [];
@@ -83,10 +98,11 @@ class FormValidator
 
             // Handle built-in rules
             $method = "validate" . ucfirst($rule);
-            if (method_exists($this, $method)) {
-              if (!$this->$method($value, ...$params)) {
-                $this->addError($field, $rule, ...$params);
-              }
+            if (!method_exists($this, $method)) {
+              throw new MachinjiriException("Unknown validation rule '{$rule}' for field '{$field}'");
+            }
+            if (!$this->$method($value, ...$params)) {
+              $this->addError($field, $rule, ...$params);
             }
         }
 

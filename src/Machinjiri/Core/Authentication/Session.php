@@ -153,6 +153,18 @@ class Session {
     public function has(string $key): bool {
         return isset($_SESSION[$key]);
     }
+
+    public function forget(string $key): void
+    {
+        unset($_SESSION[$key]);
+    }
+
+    public function pull(string $key, mixed $default = null): mixed
+    {
+        $value = $this->get($key, $default);
+        $this->forget($key);
+        return $value;
+    }
     
     public function destroy(bool $restart = false): void {
       session_destroy();
