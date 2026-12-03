@@ -101,7 +101,10 @@ class QueryBuilder {
             'value'    => $value,
             'boolean'  => $boolean
         ];
-        $this->addBinding($value);
+        $operator = strtoupper((string) $operator);
+        if (!(($operator === 'IS' || $operator === 'IS NOT') && $value === null)) {
+            $this->addBinding($value);
+        }
         return $this;
     }
 
@@ -126,6 +129,16 @@ class QueryBuilder {
     {
         $this->where[] = [
             'type' => 'null',
+            'column' => $column,
+            'boolean' => $boolean
+        ];
+        return $this;
+    }
+
+    public function whereNotNull(string $column, string $boolean = 'AND'): self
+    {
+        $this->where[] = [
+            'type' => 'not_null',
             'column' => $column,
             'boolean' => $boolean
         ];
@@ -178,6 +191,17 @@ class QueryBuilder {
         $this->updateData = $data;
         $this->addBinding(array_values($data));
         return $this;
+    }
+
+    public function increment(string $column, int $amount = 1): array
+    {
+        $signedAmount = $amount >= 0 ? '+' . $amount : (string) $amount;
+        $this->action = 'update';
+        $this->updateData = [$column => $signedAmount];
+        $wrappedColumn = $this->grammar->wrapColumn($column);
+        $sql = "UPDATE {$this->grammar->wrapTable($this->table)} SET {$wrappedColumn} = {$wrappedColumn} " . $signedAmount;
+        $sql .= $this->compileWheres();
+        return $this->execute($sql);
     }
 
     // DELETE operations
@@ -310,7 +334,12 @@ class QueryBuilder {
     
             switch ($condition['type']) {
                 case 'basic':
-                    $sql .= " {$boolean} {$condition['column']} {$condition['operator']} ?";
+                    $operator = strtoupper((string) $condition['operator']);
+                    if (($operator === 'IS' || $operator === 'IS NOT') && $condition['value'] === null) {
+                        $sql .= " {$boolean} {$condition['column']} {$operator} NULL";
+                    } else {
+                        $sql .= " {$boolean} {$condition['column']} {$condition['operator']} ?";
+                    }
                     break;
     
                 case 'in':
@@ -320,6 +349,10 @@ class QueryBuilder {
     
                 case 'null':
                     $sql .= " {$boolean} {$condition['column']} IS NULL";
+                    break;
+
+                case 'not_null':
+                    $sql .= " {$boolean} {$condition['column']} IS NOT NULL";
                     break;
     
                 case 'nested':

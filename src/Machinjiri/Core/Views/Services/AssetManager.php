@@ -45,18 +45,18 @@ class AssetManager implements AssetManagerInterface
         return $url . '?v=' . self::$assetTimestamps[$fullPath];
     }
 
-    public function style(string $path, array $attributes = []): void
+    public function style(string $path, array $attributes = []): string
     {
         $url   = $this->asset($path);
         $attrs = $this->buildAttributes($attributes);
-        printf('<link rel="stylesheet" href="%s"%s>', htmlspecialchars($url, ENT_QUOTES), $attrs);
+        return sprintf('<link rel="stylesheet" href="%s"%s>', htmlspecialchars($url, ENT_QUOTES), $attrs);
     }
 
-    public function script(string $path, array $attributes = []): void
+    public function script(string $path, array $attributes = []): string
     {
         $url   = $this->asset($path);
         $attrs = $this->buildAttributes($attributes);
-        printf('<script src="%s"%s></script>', htmlspecialchars($url, ENT_QUOTES), $attrs);
+        return sprintf('<script src="%s"%s></script>', htmlspecialchars($url, ENT_QUOTES), $attrs);
     }
 
     public function setAssetsPath(string $path): void

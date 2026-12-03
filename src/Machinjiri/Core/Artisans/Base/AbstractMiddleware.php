@@ -2,7 +2,6 @@
 
 namespace Mlangeni\Machinjiri\Core\Artisans\Base;
 
-use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
 use Mlangeni\Machinjiri\Core\Http\HttpResponse;
 use Mlangeni\Machinjiri\Core\Kernel\Base\Middleware;
@@ -22,14 +21,13 @@ abstract class AbstractMiddleware implements Middleware
      * @param callable     $next   Next middleware or final route handler.
      * @param array        $params Route parameters.
      * @return mixed
-     * @throws MachinjiriException
      */
     abstract public function handle(
         HttpRequest $request,
         HttpResponse $response,
         callable $next,
         array $params = []
-    );
+    ): mixed;
 
     /**
      * Perform actions after the response has been sent (optional).
@@ -53,9 +51,9 @@ abstract class AbstractMiddleware implements Middleware
      *
      * @return bool
      */
-    protected function isAjax(): bool
+    protected function isAjax(HttpRequest $request): bool
     {
-        return strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
+        return $request->isAjax();
     }
 
     /**
@@ -63,21 +61,20 @@ abstract class AbstractMiddleware implements Middleware
      *
      * @return bool
      */
-    protected function expectsJson(): bool
+    protected function expectsJson(HttpRequest $request): bool
     {
-        $accept = $_SERVER['HTTP_ACCEPT'] ?? '';
-        return str_contains($accept, 'application/json');
+        return $request->expectsJson();
     }
 
     /**
-     * Get route parameters from the request (requires router integration).
+     * Get route parameters passed through the middleware chain.
      *
-     * @param HttpRequest $request
-     * @return array
+     * @param array $params
+     * @return array<string,mixed>
      */
-    protected function getRouteParams(HttpRequest $request): array
+    protected function getRouteParams(array $params): array
     {
-        return $request->getRouteParams() ?? [];
+        return $params;
     }
 
     /**
@@ -87,7 +84,17 @@ abstract class AbstractMiddleware implements Middleware
      * @param array    $params
      * @return mixed
      */
-    protected function next(callable $next, array $params = [])
+    protected function next(callable $next, array $params = []): mixed
+    {
+        return $next($params);
+    }
+
+    /**
+     * Explicitly named shortcut for continuing the middleware chain.
+     *
+     * @return mixed
+     */
+    protected function callNext(callable $next, array $params = []): mixed
     {
         return $next($params);
     }

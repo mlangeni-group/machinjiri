@@ -7,5 +7,5 @@ use Mlangeni\Machinjiri\Core\Http\HttpResponse;
 
 interface MiddlewareDispatcherInterface
 {
-    public function dispatch(array $middlewares, callable $core, array $params): void;
+    public function dispatch(array $middlewares, callable $core, array $params): mixed;
 }

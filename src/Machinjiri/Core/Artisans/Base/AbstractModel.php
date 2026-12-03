@@ -12,8 +12,10 @@ use Mlangeni\Machinjiri\Core\Database\Caching\CachedQueryBuilder;
 use Mlangeni\Machinjiri\Core\Database\Builders\QueryBuilder;
 use Mlangeni\Machinjiri\Core\Date\DateTimeHandler;
 use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
+use Mlangeni\Machinjiri\Core\Database\DatabaseConnection;
 use DateTimeInterface;
 use DateInterval;
+use JsonSerializable;
 
 /**
  * Base Model Class
@@ -35,7 +37,7 @@ use DateInterval;
  * @method static static|null firstOrCreate(array $attributes, array $values = [])
  * @method static static updateOrCreate(array $attributes, array $values = [])
  */
-abstract class AbstractModel
+abstract class AbstractModel implements JsonSerializable
 {
     protected string $table;
     protected string $primaryKey = 'id';
@@ -47,9 +49,14 @@ abstract class AbstractModel
     protected array $attributes = [];
     protected array $original = [];
     protected bool $exists = false;
+    protected bool $withTrashedScope = false;
+    protected ?string $connection = null;
+    protected string|int|null $shardKey = null;
 
     // Attribute casting
     protected array $casts = [];
+    protected array $hidden = [];
+    protected array $visible = [];
 
     // Cache configuration
     protected static bool $cacheEnabled = false;
@@ -66,7 +73,6 @@ abstract class AbstractModel
     // Soft delete
     protected bool $softDelete = false;
     protected const DELETED_AT = 'deleted_at';
-    protected static bool $withTrashed = false;
 
     // Event dispatcher
     protected static ?EventListener $eventDispatcher = null;
@@ -74,6 +80,7 @@ abstract class AbstractModel
 
     // Cache keys for invalidation
     protected static array $cacheKeysForModel = [];
+    protected static array $booted = [];
 
     /**
      * Constructor.
@@ -93,6 +100,10 @@ abstract class AbstractModel
 
     protected function bootIfNotBooted(): void
     {
+        if (isset(static::$booted[static::class])) {
+            return;
+        }
+        static::$booted[static::class] = true;
         static::boot();
     }
 
@@ -152,11 +163,24 @@ abstract class AbstractModel
 
     protected function setAttribute(string $key, mixed $value): void
     {
+        if ($value === null) {
+            $this->attributes[$key] = null;
+            return;
+        }
+
         // If cast to datetime, accept DateTimeHandler, string, or DateTimeInterface
         if (isset($this->casts[$key]) && in_array($this->casts[$key], ['datetime', 'date', 'timestamp'])) {
             $value = $this->asDateTimeHandler($value);
             // Store as string in DB format
             $this->attributes[$key] = $value->format($this->dateFormat);
+        } elseif (isset($this->casts[$key]) && in_array($this->casts[$key], ['array', 'json'])) {
+            $this->attributes[$key] = is_string($value)
+                ? $value
+                : json_encode($value, JSON_THROW_ON_ERROR);
+        } elseif (isset($this->casts[$key]) && $this->casts[$key] === 'object') {
+            $this->attributes[$key] = is_string($value)
+                ? $value
+                : json_encode($value, JSON_THROW_ON_ERROR);
         } else {
             $this->attributes[$key] = $this->castAttribute($key, $value);
         }
@@ -186,14 +210,17 @@ abstract class AbstractModel
         }
 
         $castType = $this->casts[$key];
+        if ($value === null) {
+            return null;
+        }
 
         return match ($castType) {
             'int', 'integer' => (int) $value,
             'float', 'double' => (float) $value,
             'string' => (string) $value,
             'bool', 'boolean' => (bool) $value,
-            'array', 'json' => json_decode($value ?? "", true) ?? [],
-            'object' => json_decode($value),
+            'array', 'json' => is_array($value) ? $value : json_decode((string) $value, true, 512, JSON_THROW_ON_ERROR),
+            'object' => is_object($value) ? $value : json_decode((string) $value, false, 512, JSON_THROW_ON_ERROR),
             'datetime', 'date', 'timestamp' => $this->asDateTimeHandler($value), // handled in getAttribute
             default => $value,
         };
@@ -204,6 +231,9 @@ abstract class AbstractModel
      */
     protected function asDateTimeHandler(mixed $value): DateTimeHandler
     {
+        if ($value === null) {
+            throw new MachinjiriException('A null date must be handled before casting.');
+        }
         if ($value instanceof DateTimeHandler) {
             return $value;
         }
@@ -260,9 +290,7 @@ abstract class AbstractModel
 
     public function __set(string $name, mixed $value): void
     {
-        if ($this->isFillable($name)) {
-            $this->setAttribute($name, $value);
-        }
+        $this->setAttribute($name, $value);
     }
 
     public function __isset(string $name): bool
@@ -279,6 +307,12 @@ abstract class AbstractModel
     {
         $array = [];
         foreach ($this->attributes as $key => $value) {
+            if (in_array($key, $this->hidden, true)) {
+                continue;
+            }
+            if (!empty($this->visible) && !in_array($key, $this->visible, true)) {
+                continue;
+            }
             $casted = $this->getAttribute($key);
             if ($casted instanceof DateTimeHandler) {
                 $array[$key] = $casted->format($this->dateFormat);
@@ -291,7 +325,20 @@ abstract class AbstractModel
 
     public function toJson(int $options = 0): string
     {
-        return json_encode($this->toArray(), $options);
+        try {
+            return json_encode($this->toArray(), $options | JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw new MachinjiriException(
+                'Unable to serialize model to JSON: ' . $exception->getMessage(),
+                0,
+                $exception
+            );
+        }
+    }
+
+    public function jsonSerialize(): array
+    {
+        return $this->toArray();
     }
 
     // -------------------------------------------------------------------------
@@ -301,8 +348,20 @@ abstract class AbstractModel
     protected function newQuery(): QueryBuilder
     {
         $query = new QueryBuilder($this->table);
-        if ($this->softDelete && !static::$withTrashed) {
+        if ($this->softDelete && !$this->withTrashedScope) {
             $query->where(static::DELETED_AT, 'IS', null);
+        }
+        if ($this->shardKey !== null) {
+            $query->onShard($this->shardKey);
+        }
+        return $query;
+    }
+
+    protected function newUnscopedQuery(): QueryBuilder
+    {
+        $query = new QueryBuilder($this->table);
+        if ($this->shardKey !== null) {
+            $query->onShard($this->shardKey);
         }
         return $query;
     }
@@ -366,17 +425,17 @@ abstract class AbstractModel
 
     public static function withTrashed(): QueryBuilder
     {
-        static::$withTrashed = true;
-        $query = (new static())->newQuery();
-        static::$withTrashed = false;
-        return $query;
+        $instance = new static();
+        $instance->withTrashedScope = true;
+        return $instance->newQuery();
     }
 
     public static function onlyTrashed(): QueryBuilder
     {
         $instance = new static();
+        $instance->withTrashedScope = true;
         $query = $instance->newQuery();
-        $query->where(static::DELETED_AT, 'IS NOT', null);
+        $query->whereNotNull(static::DELETED_AT);
         return $query;
     }
 
@@ -384,7 +443,16 @@ abstract class AbstractModel
     {
         if ($this->softDelete && $this->exists && $this->getAttribute(static::DELETED_AT) !== null) {
             $this->setAttribute(static::DELETED_AT, null);
-            return $this->save();
+            $result = $this->newUnscopedQuery()
+                ->where($this->primaryKey, '=', $this->getAttribute($this->primaryKey))
+                ->update([static::DELETED_AT => null]);
+            $success = ($result['rowCount'] ?? 0) >= 0;
+            if ($success) {
+                $this->original = array_merge($this->original, [static::DELETED_AT => null]);
+                $this->fireEvent('restored');
+                $this->invalidateModelCache();
+            }
+            return $success;
         }
         return false;
     }
@@ -402,6 +470,25 @@ abstract class AbstractModel
     {
         $instance = new static();
         $builder = static::$cacheEnabled ? $instance->newCachedQuery() : $instance->newQuery();
+        $result = $builder->select()
+            ->where($instance->primaryKey, '=', $id)
+            ->first();
+
+        if (!$result) {
+            return null;
+        }
+
+        $instance->exists = true;
+        $instance->attributes = $result;
+        $instance->original = $result;
+        return $instance;
+    }
+
+    public static function findWithTrashed(mixed $id): ?self
+    {
+        $instance = new static();
+        $instance->withTrashedScope = true;
+        $builder = $instance->newUnscopedQuery();
         $result = $builder->select()
             ->where($instance->primaryKey, '=', $id)
             ->first();
@@ -446,13 +533,13 @@ abstract class AbstractModel
             return true;
         }
 
-        $query = $this->newQuery();
+        $query = $this->newUnscopedQuery();
         $success = false;
 
         if ($this->exists && isset($this->attributes[$this->primaryKey])) {
             $result = $query->where($this->primaryKey, '=', $this->attributes[$this->primaryKey])
                 ->update($dirty);
-            $success = ($result['rowCount'] > 0);
+            $success = (($result['rowCount'] ?? -1) >= 0);
             if ($success) {
                 $this->original = array_merge($this->original, $dirty);
                 $this->fireEvent('updated');
@@ -460,8 +547,10 @@ abstract class AbstractModel
             }
         } else {
             $result = $query->insert($dirty)->execute();
-            if ($result['rowCount'] > 0 && isset($result['lastInsertId']) && $this->incrementing) {
-                $this->attributes[$this->primaryKey] = $result['lastInsertId'];
+            if (($result['rowCount'] ?? 0) > 0) {
+                if ($this->incrementing && isset($result['lastInsertId']) && $result['lastInsertId'] !== null) {
+                    $this->attributes[$this->primaryKey] = $result['lastInsertId'];
+                }
                 $this->exists = true;
                 $this->original = $this->attributes;
                 $success = true;
@@ -497,7 +586,7 @@ abstract class AbstractModel
             return $result;
         }
 
-        $query = $this->newQuery();
+        $query = $this->newUnscopedQuery();
         $result = $query->where($this->primaryKey, '=', $this->attributes[$this->primaryKey])
             ->delete();
 
@@ -514,9 +603,11 @@ abstract class AbstractModel
     {
         $softDeleteBackup = $this->softDelete;
         $this->softDelete = false;
-        $result = $this->delete();
-        $this->softDelete = $softDeleteBackup;
-        return $result;
+        try {
+            return $this->delete();
+        } finally {
+            $this->softDelete = $softDeleteBackup;
+        }
     }
 
     public function refresh(): self
@@ -524,7 +615,7 @@ abstract class AbstractModel
         if (!$this->exists) {
             throw new MachinjiriException('Cannot refresh a model that does not exist.');
         }
-        $fresh = static::find($this->getAttribute($this->primaryKey));
+        $fresh = static::findWithTrashed($this->getAttribute($this->primaryKey));
         if (!$fresh) {
             throw new MachinjiriException('Model no longer exists in database.');
         }
@@ -538,7 +629,7 @@ abstract class AbstractModel
         if (!$this->exists) {
             return null;
         }
-        return static::find($this->getAttribute($this->primaryKey));
+        return static::findWithTrashed($this->getAttribute($this->primaryKey));
     }
 
     // -------------------------------------------------------------------------
@@ -549,9 +640,6 @@ abstract class AbstractModel
     {
         $dirty = [];
         foreach ($this->attributes as $key => $value) {
-            if (!$this->isFillable($key)) {
-                continue;
-            }
             // For datetime attributes, compare using timestamp
             if (isset($this->casts[$key]) && in_array($this->casts[$key], ['datetime', 'date', 'timestamp'])) {
                 $oldValue = $this->original[$key] ?? null;
@@ -605,11 +693,24 @@ abstract class AbstractModel
 
     public function increment(string $column, int $amount = 1): int
     {
-        $current = (int)($this->getAttribute($column) ?? 0);
-        $new = $current + $amount;
-        $this->setAttribute($column, $new);
-        $this->save();
-        return $new;
+        if (!$this->exists) {
+            throw new MachinjiriException('Cannot increment a model that does not exist.');
+        }
+
+        $result = $this->newUnscopedQuery()
+            ->where($this->primaryKey, '=', $this->getAttribute($this->primaryKey))
+            ->increment($column, $amount);
+
+        if (($result['rowCount'] ?? 0) <= 0) {
+            throw new MachinjiriException('Failed to increment model attribute.');
+        }
+
+        $fresh = static::find($this->getAttribute($this->primaryKey));
+        if ($fresh !== null) {
+            $this->attributes = $fresh->attributes;
+            $this->original = $fresh->original;
+        }
+        return (int) ($this->getAttribute($column) ?? 0);
     }
 
     public function decrement(string $column, int $amount = 1): int
@@ -671,8 +772,7 @@ abstract class AbstractModel
             $model->attributes = $result;
             $model->original = $result;
             $model->fill($values);
-            $model->save();
-            return $model;
+            return $model->saveOrFail();
         }
         return static::create(array_merge($attributes, $values));
     }
@@ -680,8 +780,40 @@ abstract class AbstractModel
     public static function create(array $attributes): self
     {
         $model = new static($attributes);
-        $model->save();
-        return $model;
+        return $model->saveOrFail();
+    }
+
+    public function saveOrFail(): self
+    {
+        if (!$this->save()) {
+            throw new MachinjiriException('Failed to save model.');
+        }
+        return $this;
+    }
+
+    public static function createOrFail(array $attributes): self
+    {
+        $model = new static($attributes);
+        return $model->saveOrFail();
+    }
+
+    public function onShard(string|int $shardKey): self
+    {
+        $this->shardKey = $shardKey;
+        return $this;
+    }
+
+    public static function transaction(callable $callback, string|int|null $shardKey = null): mixed
+    {
+        DatabaseConnection::beginTransaction($shardKey);
+        try {
+            $result = $callback();
+            DatabaseConnection::commit();
+            return $result;
+        } catch (\Throwable $exception) {
+            DatabaseConnection::rollback();
+            throw $exception;
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -699,25 +831,6 @@ abstract class AbstractModel
             $cache->tags([$tag])->clear();
         }
         static::$logger?->debug("Invalidated cache for model table: {$this->table}");
-    }
-
-    // -------------------------------------------------------------------------
-    // Relationships (stubs for extension)
-    // -------------------------------------------------------------------------
-
-    protected function hasOne(string $related, ?string $foreignKey = null, ?string $localKey = null): ?HasOne
-    {
-        return null;
-    }
-
-    protected function hasMany(string $related, ?string $foreignKey = null, ?string $localKey = null): ?HasMany
-    {
-        return null;
-    }
-
-    protected function belongsTo(string $related, ?string $foreignKey = null, ?string $ownerKey = null): ?BelongsTo
-    {
-        return null;
     }
 
     // -------------------------------------------------------------------------

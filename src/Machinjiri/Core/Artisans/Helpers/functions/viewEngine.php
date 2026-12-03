@@ -49,11 +49,11 @@ if (!function_exists('style')) {
      *
      * @param string $path
      * @param array $attributes
-     * @return void
+     * @return string
      */
-    function style(string $path, array $attributes = []): void
+    function style(string $path, array $attributes = []): string
     {
-        (new AssetManager())->style($path, $attributes);
+        return (new AssetManager())->style($path, $attributes);
     }
 }
 
@@ -65,9 +65,9 @@ if (!function_exists('script')) {
      * @param array $attributes
      * @return string
      */
-    function script(string $path, array $attributes = []): void
+    function script(string $path, array $attributes = []): string
     {
-        (new AssetManager())->script($path, $attributes);
+        return (new AssetManager())->script($path, $attributes);
     }
 }
 
