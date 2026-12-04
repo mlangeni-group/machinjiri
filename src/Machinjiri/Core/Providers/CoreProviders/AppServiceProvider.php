@@ -381,7 +381,11 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(USSDManager::class, function ($app) {
-            return USSDManager::fromConfig($app->configurations['ussd'] ?? []);
+            return USSDManager::fromConfig(
+                $app->configurations['ussd'] ?? [],
+                $app->resolve(CacheManager::class),
+                $app->resolve(Logger::class)
+            );
         });
         
     }

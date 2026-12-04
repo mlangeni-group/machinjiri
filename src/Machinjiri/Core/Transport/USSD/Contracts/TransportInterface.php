@@ -7,7 +7,7 @@ use Mlangeni\Machinjiri\Core\Transport\USSD\Response;
 
 interface TransportInterface
 {
-    public function parseRequest(array $payload): Request;
+    public function parseRequest(array $payload, array $context = []): Request;
 
     public function formatResponse(Response $response): string;
 

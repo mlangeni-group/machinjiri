@@ -13,4 +13,14 @@ class USSDException extends MachinjiriException
     {
         return new self('USSD request error: ' . $message, 422, null, [], 'ussd_validation');
     }
+
+    public static function unauthorized(string $message = 'USSD callback verification failed.'): self
+    {
+        return new self($message, 401, null, [], 'ussd_unauthorized');
+    }
+
+    public static function storageError(string $message, ?\Throwable $previous = null): self
+    {
+        return new self('USSD session storage error: ' . $message, 500, $previous, [], 'ussd_storage');
+    }
 }
