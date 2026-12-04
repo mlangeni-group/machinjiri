@@ -200,7 +200,7 @@ php artisan advocate
 | Security | Sessions, cookies, password hashing, CSRF protection, encryption |
 | Jobs | Queues, delayed work, bulk dispatching, and queue workers |
 | Scheduling | Repeating and persistent scheduled tasks |
-| Integrations | Mail, SMS, webhooks, Redis, FTP storage, and more |
+| Integrations | Mail, SMS, USSD, webhooks, Redis, FTP storage, and more |
 
 Keep secrets and environment-specific configuration in `.env`, and keep application code in `app/`, routes in `routes/`, templates in `resources/views/`, and database definitions in `database/`.
 

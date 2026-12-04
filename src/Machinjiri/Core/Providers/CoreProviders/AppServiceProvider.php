@@ -36,6 +36,7 @@ use Mlangeni\Machinjiri\Core\Transport\Mail\MailManager;
 use Mlangeni\Machinjiri\Core\Transport\Mail\MailTemplateRenderer;
 use Mlangeni\Machinjiri\Core\Transport\Chat\ChatManager;
 use Mlangeni\Machinjiri\Core\Transport\SMS\SMSManager;
+use Mlangeni\Machinjiri\Core\Transport\USSD\USSDManager;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -121,6 +122,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->mergeConfigFrom($configDir . 'cache.php', 'cache');
                 $this->mergeConfigFrom($configDir . 'mail.php', 'mail');
                 $this->mergeConfigFrom($configDir . 'chat.php', 'chat');
+                $this->mergeConfigFrom($configDir . 'ussd.php', 'ussd');
                 $this->mergeConfigFrom($configDir . 'queue.php', 'queue');
                 $this->mergeConfigFrom($configDir . 'auth.php', 'auth');
                 $this->mergeConfigFrom($configDir . 'oauth.php', 'oauth');
@@ -336,6 +338,7 @@ class AppServiceProvider extends ServiceProvider
             'mail.manager'                  => MailManager::class,
             'chat.manager'                  => ChatManager::class,
             'sms.manager'                   => SMSManager::class,
+            'ussd.manager'                  => USSDManager::class,
             'logger'                        => Logger::class,
             'routing.config'                => RoutingConfig::class,
             'security.hasher'               => Hasher::class,
@@ -375,6 +378,14 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(ChatManager::class, function ($app) {
             return ChatManager::fromConfig($app->configurations['chat'] ?? []);
+        });
+
+        $this->app->singleton(USSDManager::class, function ($app) {
+            return USSDManager::fromConfig(
+                $app->configurations['ussd'] ?? [],
+                $app->resolve(CacheManager::class),
+                $app->resolve(Logger::class)
+            );
         });
         
     }
