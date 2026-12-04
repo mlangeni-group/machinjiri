@@ -53,7 +53,8 @@ if (!function_exists('style')) {
      */
     function style(string $path, array $attributes = []): string
     {
-        return (new AssetManager())->style($path, $attributes);
+        return 
+            (new AssetManager())->style($path, $attributes);
     }
 }
 
@@ -67,7 +68,8 @@ if (!function_exists('script')) {
      */
     function script(string $path, array $attributes = []): string
     {
-        return (new AssetManager())->script($path, $attributes);
+        return 
+            (new AssetManager())->script($path, $attributes);
     }
 }
 
