@@ -5,3 +5,4 @@
 !/tests/Unit/CriticalWorkflowTest.php
 !/tests/Unit/SmsTransportTest.php
 !/tests/Unit/FileSystemTest.php
+!/tests/Unit/ContainerConfigTest.php

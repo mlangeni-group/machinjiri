@@ -13,6 +13,7 @@ use Mlangeni\Machinjiri\Core\Exceptions\BindingResolutionException;
 use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
 use Mlangeni\Machinjiri\Core\Providers\ProviderLoader;
+use Symfony\Component\Yaml\Yaml;
 use Throwable;
 
 /**
@@ -354,7 +355,10 @@ class Container
             return;
         }
 
-        $fromFile = require $path;
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $fromFile = in_array($extension, ['yml', 'yaml'], true)
+            ? Yaml::parseFile($path)
+            : require $path;
 
         if (!is_array($fromFile)) {
             throw new MachinjiriException(
