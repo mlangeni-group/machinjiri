@@ -7,6 +7,7 @@ use Mlangeni\Machinjiri\Core\Artisans\Logging\Logger;
 use Mlangeni\Machinjiri\Core\Artisans\Events\EventListener;
 use Mlangeni\Machinjiri\Core\Transport\Mail\{MailManager, MailMessage};
 use Mlangeni\Machinjiri\Core\Http\{HttpRequest, HttpResponse};
+use Mlangeni\Machinjiri\Core\Performance\Insight\Insight;
 
 class ErrorReporter
 {
@@ -42,6 +43,8 @@ class ErrorReporter
 
     public static function reportException(\Throwable $exception, array $context = []): void
     {
+        Insight::current()?->recordException($exception);
+
         // Trigger event
         self::$eventListener?->trigger('exception.reported', [
             'exception' => $exception,

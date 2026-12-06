@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mlangeni\Machinjiri\Core\Performance\Insight;
 
+use Mlangeni\Machinjiri\Core\Container;
 use Mlangeni\Machinjiri\Core\Performance\Insight\Collectors\ApplicationHealthCollector;
 use Mlangeni\Machinjiri\Core\Performance\Insight\Collectors\EnvironmentCollector;
 use Mlangeni\Machinjiri\Core\Performance\Insight\Collectors\PerformanceCollector;
@@ -56,6 +57,59 @@ final class Insight
 
     public function bag(): MetricBag
     {
+        return $this->bag;
+    }
+
+    public static function current(): ?self
+    {
+        if (!Container::instancePresent()) {
+            return null;
+        }
+
+        $container = Container::getInstance();
+        if (!$container->bound(self::class)) {
+            return null;
+        }
+
+        $insight = $container->resolve(self::class);
+        return $insight instanceof self ? $insight : null;
+    }
+
+    public function startRequest(string $method, string $uri): self
+    {
+        $path = parse_url($uri, PHP_URL_PATH);
+        $this->performance()?->start([
+            'method' => strtoupper($method),
+            'path' => is_string($path) && $path !== '' ? $path : '/',
+        ]);
+        $this->publishPerformanceMetrics();
+        return $this;
+    }
+
+    public function recordQuery(float $durationMs, bool $successful = true): self
+    {
+        $this->performance()?->recordQuery($durationMs, $successful);
+        $this->publishPerformanceMetrics();
+        return $this;
+    }
+
+    public function recordResponse(int $statusCode, int $bodyBytes): self
+    {
+        $this->performance()?->recordResponse($statusCode, $bodyBytes);
+        $this->publishPerformanceMetrics();
+        return $this;
+    }
+
+    public function recordException(\Throwable $exception): self
+    {
+        $this->performance()?->recordException($exception);
+        $this->publishPerformanceMetrics();
+        return $this;
+    }
+
+    public function finishRequest(): MetricBag
+    {
+        $this->publishPerformanceMetrics();
         return $this->bag;
     }
 
@@ -164,5 +218,10 @@ final class Insight
         $this->register(new ApplicationHealthCollector());
         $this->register(new PerformanceCollector());
         $this->register(new EnvironmentCollector());
+    }
+
+    private function publishPerformanceMetrics(): void
+    {
+        $this->performance()?->collect($this->bag);
     }
 }

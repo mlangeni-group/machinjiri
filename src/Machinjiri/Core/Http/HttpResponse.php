@@ -4,6 +4,7 @@ namespace Mlangeni\Machinjiri\Core\Http;
 
 use Mlangeni\Machinjiri\Core\Exceptions\HttpException;
 use Mlangeni\Machinjiri\Core\Exceptions\HttpStatusException;
+use Mlangeni\Machinjiri\Core\Performance\Insight\Insight;
 
 /**
  * Behaviour changes:
@@ -368,6 +369,8 @@ class HttpResponse
         if (headers_sent($file, $line)) {
             throw new HttpException("Headers already sent in {$file}:{$line}");
         }
+
+        Insight::current()?->recordResponse($this->statusCode, strlen($this->body));
 
         $statusText = self::STATUS_TEXTS[$this->statusCode] ?? 'Unknown Status';
         header(

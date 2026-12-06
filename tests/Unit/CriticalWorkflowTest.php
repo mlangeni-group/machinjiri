@@ -24,6 +24,8 @@ use Mlangeni\Machinjiri\Core\Forms\FormRequest;
 use Mlangeni\Machinjiri\Core\Forms\FormValidator;
 use Mlangeni\Machinjiri\Core\Http\HttpResponse;
 use Mlangeni\Machinjiri\Core\Performance\Insight\Collectors\ApplicationHealthCollector;
+use Mlangeni\Machinjiri\Core\Performance\Insight\Insight;
+use Mlangeni\Machinjiri\Core\Performance\Insight\Collectors\PerformanceCollector;
 use Mlangeni\Machinjiri\Core\Performance\Insight\Metrics\MetricBag;
 use Mlangeni\Machinjiri\Core\Routing\RateLimiter;
 use Mlangeni\Machinjiri\Core\Security\Hashing\Hasher;
@@ -144,6 +146,42 @@ final class CriticalWorkflowTest extends TestCase
         self::assertTrue($metrics->get('health.database')['primary']['healthy']);
         self::assertTrue($metrics->get('health.cache')['array']['healthy']);
         self::assertFalse($metrics->get('health.queue')['default']['healthy']);
+    }
+
+    public function testInsightRecordsRequestQueriesResponsesAndIssuesInRealTime(): void
+    {
+        $insight = new Insight(withDefaults: false);
+        $insight->register(new PerformanceCollector());
+
+        $insight->startRequest('GET', '/orders?token=must-not-be-recorded');
+        $insight->recordQuery(125.5);
+        $insight->recordQuery(3.5, false);
+        $insight->recordResponse(503, 64);
+        $insight->recordException(new \RuntimeException('request failed'));
+
+        $metrics = $insight->bag()->all();
+
+        self::assertSame([
+            'method' => 'GET',
+            'path' => '/orders',
+            'duration_ms' => $metrics['performance.request']['duration_ms'],
+        ], $metrics['performance.request']);
+        self::assertSame([
+            'count' => 2,
+            'time_ms' => 129.0,
+            'failed' => 1,
+            'slowest_ms' => 125.5,
+        ], $metrics['performance.db_queries']);
+        self::assertSame(['status' => 503, 'body_bytes' => 64], $metrics['performance.response']);
+        self::assertSame(1, $metrics['performance.exceptions']['count']);
+        self::assertSame(
+            ['slow_query', 'query_failure', 'http_server_error', 'exception'],
+            array_column($metrics['performance.issues'], 'type')
+        );
+
+        $insight->startRequest('POST', '/health');
+        self::assertSame(0, $insight->bag()->get('performance.db_queries')['count']);
+        self::assertSame([], $insight->bag()->get('performance.issues'));
     }
 
     public function testFormRequestValidatesAndStoresAnUpload(): void
