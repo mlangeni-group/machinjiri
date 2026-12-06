@@ -6,6 +6,7 @@ namespace Mlangeni\Machinjiri\Core\Debug;
 
 use Mlangeni\Machinjiri\Core\Container;
 use Mlangeni\Machinjiri\Core\Exceptions\ErrorHandler;
+use Mlangeni\Machinjiri\Core\Assets\Font as FontAssets;
 use ReflectionFunction;
 use ReflectionObject;
 use DateTimeInterface;
@@ -413,8 +414,12 @@ final class Dumper
 
     private static function getStyles(): string
     {
+        $fontCss = FontAssets::css();
+
         return <<<CSS
 <style>
+{$fontCss}
+
 .machinjiri-dump.cozy-dump {
     --dump-panel: rgba(255, 255, 255, 0.88);
     --dump-header: rgba(109, 91, 208, 0.04);
@@ -438,7 +443,7 @@ final class Dumper
     border-radius: 16px;
     box-shadow: var(--dump-shadow);
     backdrop-filter: blur(10px);
-    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-family: "Machinjiri", monospace;
     font-size: 13px;
     line-height: 1.65;
 }
@@ -450,7 +455,7 @@ final class Dumper
     padding: 9px 16px;
     background: var(--dump-header);
     border-bottom: 1px solid var(--dump-border);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Machinjiri", sans-serif;
 }
 .machinjiri-dump.cozy-dump .dump-mark {
     display: grid;

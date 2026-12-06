@@ -3,12 +3,11 @@
 namespace Mlangeni\Machinjiri\Core\Routing;
 
 use Mlangeni\Machinjiri\Core\Container;
-use Mlangeni\Machinjiri\Core\Exceptions\{MachinjiriException, ViewEngineException};
+use Mlangeni\Machinjiri\Core\Assets\Font as FontAssets;
+use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
 use Mlangeni\Machinjiri\Core\Http\HttpResponse;
 use Mlangeni\Machinjiri\Core\Views\View;
-use Mlangeni\Machinjiri\Core\Routing\Attributes\Cors as CorsAttribute;
-use Mlangeni\Machinjiri\Core\Routing\Attributes\Middleware as MiddlewareAttribute;
 
 class Router
 {
@@ -667,6 +666,7 @@ class Router
         $appName = htmlspecialchars(ucfirst(env('APP_NAME', 'Machinjiri')), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $message = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $description = htmlspecialchars($description ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $fontCss = FontAssets::css();
         return <<<HTML
 <!DOCTYPE html>
 <html lang="en">
@@ -676,6 +676,8 @@ class Router
     <meta name="color-scheme" content="light dark" />
     <title>{$code} · {$appName}</title>
     <style>
+        {$fontCss}
+
         :root {
             color-scheme: light;
             --bg: #f5f3ff;
@@ -690,8 +692,8 @@ class Router
             --danger: #ef4444;
             --shadow: 0 22px 50px rgba(44, 34, 87, 0.14);
             --radius: 22px;
-            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-            --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --mono: "Machinjiri", monospace;
+            --sans: "Machinjiri", sans-serif;
         }
 
         @media (prefers-color-scheme: dark) {

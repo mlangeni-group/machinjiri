@@ -2,9 +2,10 @@
 
 namespace Mlangeni\Machinjiri\Core\Exceptions\ErrorHandler;
 
+use Mlangeni\Machinjiri\Core\Assets\Font as FontAssets;
 use Mlangeni\Machinjiri\Core\Container;
+use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\{HttpRequest, HttpResponse};
-use Mlangeni\Machinjiri\Core\Routing\Router;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -380,6 +381,7 @@ class ErrorRenderer
     public static function renderErrorPage(\Throwable $exception): void
     {
         $request = self::request();
+        $fontCss = FontAssets::css();
         $context = [
             'timestamp' => date('Y-m-d H:i:s'),
             'exception_class' => get_class($exception),
@@ -427,6 +429,8 @@ class ErrorRenderer
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{$appName} - Error Details</title>
     <style>
+        {$fontCss}
+
         :root {
             --bg: #f5f3ff;
             --panel: rgba(255, 255, 255, 0.82);
@@ -441,8 +445,8 @@ class ErrorRenderer
             --danger: #ef4444;
             --shadow: 0 18px 40px rgba(50, 36, 94, 0.12);
             --radius: 20px;
-            --mono: "SFMono-Regular", "Consolas", "Liberation Mono", "Menlo", monospace;
-            --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --mono: "Machinjiri", monospace;
+            --sans: "Machinjiri", sans-serif;
         }
 
         @media (prefers-color-scheme: dark) {
@@ -1105,6 +1109,7 @@ HTML;
 
         $appName = getenv("APP_NAME") ?? "Machinjiri";
         $environment = getenv("APP_ENV") ?? "production";
+        $fontCss = FontAssets::css();
 
         echo <<<HTML
 <!DOCTYPE html>
@@ -1114,6 +1119,8 @@ HTML;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{$appName} - 500 Internal Server Error</title>
     <style>
+        {$fontCss}
+
         :root {
             --bg: #f4f3ff;
             --panel: rgba(255, 255, 255, 0.85);
@@ -1125,7 +1132,7 @@ HTML;
             --border: rgba(109, 91, 208, 0.14);
             --shadow: 0 22px 50px rgba(44, 34, 87, 0.14);
             --radius: 22px;
-            --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --font: "Machinjiri", sans-serif;
         }
 
         @media (prefers-color-scheme: dark) {
