@@ -56,7 +56,12 @@ class HttpRequest
         $this->uri         = $uri;
         $this->queryParams = $queryParams;
         $this->postData    = $postData;
-        $this->cookies     = $cookies;
+        $this->cookies     = [];
+        foreach ($cookies as $name => $value) {
+            if (is_string($value) || is_numeric($value) || is_bool($value)) {
+                $this->cookies[(string) $name] = (string) $value;
+            }
+        }
         $this->server      = $server;
         $this->headers     = $headers;
         $this->body        = $body;
@@ -113,7 +118,12 @@ class HttpRequest
 
     public function withTrustedProxies(array $proxies): self
     {
-        $this->trustedProxies = array_values(array_filter(array_map('trim', $proxies)));
+        $this->trustedProxies = [];
+        foreach ($proxies as $proxy) {
+            if (is_string($proxy) && ($proxy = trim($proxy)) !== '') {
+                $this->trustedProxies[] = $proxy;
+            }
+        }
         return $this;
     }
 
@@ -208,10 +218,17 @@ class HttpRequest
 
         $headers = [];
         foreach ($this->headers as $name => $value) {
-            if (in_array(strtolower((string) $name), $hopHeaders, true)) {
+            $headerName = is_int($name) && is_string($value) && str_contains($value, ':')
+                ? trim(explode(':', $value, 2)[0])
+                : (string) $name;
+            if (in_array(strtolower($headerName), $hopHeaders, true)) {
                 continue;
             }
-            $headers[$name] = $value;
+            if (is_int($name)) {
+                $headers[] = $value;
+            } else {
+                $headers[$name] = $value;
+            }
         }
 
         $this->client->useApplicationCookies();
@@ -283,6 +300,14 @@ class HttpRequest
         }
         $token = $this->oauth->getStoredToken();
         if (is_array($token) && !empty($token['access_token'])) {
+            foreach ($headers as $name => $value) {
+                $headerName = is_int($name) && is_string($value) && str_contains($value, ':')
+                    ? trim(explode(':', $value, 2)[0])
+                    : (string) $name;
+                if (strcasecmp($headerName, 'Authorization') === 0) {
+                    unset($headers[$name]);
+                }
+            }
             $headers['Authorization'] = 'Bearer ' . $token['access_token'];
         }
     }
@@ -351,10 +376,22 @@ class HttpRequest
         $curlRequests = [];
 
         foreach ($requests as $key => $request) {
+            if (!is_array($request)) {
+                throw new HttpException('Batch request entries must be arrays');
+            }
             $method = strtoupper($request['method'] ?? 'GET');
             $url    = (string) ($request['url'] ?? '');
+            if ($url === '') {
+                throw new HttpException('Batch request URL is required');
+            }
+            if (!in_array($method, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'], true)) {
+                throw new HttpException("Unsupported batch method: {$method}");
+            }
             $data   = $request['data']    ?? [];
             $hdrs   = $request['headers'] ?? [];
+            if (!is_array($hdrs)) {
+                throw new HttpException('Batch request headers must be an array');
+            }
 
             $this->applyOAuthHeaders($hdrs);
 
@@ -372,7 +409,20 @@ class HttpRequest
 
             $headerLines = [];
             foreach ($hdrs as $k => $v) {
-                $headerLines[] = is_int($k) ? $v : "{$k}: {$v}";
+                if (is_int($k)) {
+                    if (is_string($v)) {
+                        $headerLines[] = $v;
+                    }
+                    continue;
+                }
+                if (is_scalar($v) || $v === null) {
+                    $headerLines[] = "{$k}: " . (string) $v;
+                } elseif (is_array($v)) {
+                    $strings = array_filter($v, 'is_scalar');
+                    if ($strings !== []) {
+                        $headerLines[] = "{$k}: " . implode(', ', array_map('strval', $strings));
+                    }
+                }
             }
 
             $opts = [
@@ -380,6 +430,11 @@ class HttpRequest
                 CURLOPT_CUSTOMREQUEST => $method,
                 CURLOPT_HTTPHEADER    => $headerLines,
             ];
+            if ($method === 'HEAD') {
+                $opts[CURLOPT_NOBODY] = true;
+            } elseif ($method === 'GET') {
+                $opts[CURLOPT_HTTPGET] = true;
+            }
 
             if (in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
                 if (is_array($data)) {
@@ -591,7 +646,13 @@ class HttpRequest
     {
         $name = strtolower($name);
         foreach ($this->headers as $header => $value) {
-            if (strtolower((string) $header) === $name) {
+            $headerName = is_int($header) && is_string($value) && str_contains($value, ':')
+                ? trim(explode(':', $value, 2)[0])
+                : (string) $header;
+            if (strtolower($headerName) === $name) {
+                if (is_int($header) && is_string($value) && str_contains($value, ':')) {
+                    return trim(substr($value, strpos($value, ':') + 1));
+                }
                 return $value;
             }
         }
@@ -678,7 +739,7 @@ class HttpRequest
                     break;
                 }
             }
-            if ($type !== '') {
+            if ($type !== '' && $q > 0.0) {
                 $candidates[$type] = max($candidates[$type] ?? 0.0, $q);
             }
         }
@@ -730,7 +791,8 @@ class HttpRequest
 
     public function isSecure(): bool
     {
-        if (!empty($this->server['HTTPS']) && $this->server['HTTPS'] !== 'off') {
+        $https = $this->server['HTTPS'] ?? '';
+        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
             return true;
         }
         if ((int) ($this->server['SERVER_PORT'] ?? 0) === 443) {
@@ -738,13 +800,16 @@ class HttpRequest
         }
 
         $remote = $this->server['REMOTE_ADDR'] ?? '';
-        if (!$this->isTrustedProxy($remote)) {
+        if (!is_string($remote) || !$this->isTrustedProxy($remote)) {
             return false;
         }
 
         $proto = $this->server['HTTP_X_FORWARDED_PROTO'] ?? '';
         if (is_string($proto) && stripos($proto, 'https') !== false) {
-            return true;
+            $first = strtolower(trim(explode(',', $proto, 2)[0]));
+            if ($first === 'https') {
+                return true;
+            }
         }
         $ssl = $this->server['HTTP_X_FORWARDED_SSL'] ?? '';
         return is_string($ssl) && strtolower($ssl) === 'on';
@@ -756,7 +821,8 @@ class HttpRequest
 
     public function getIp(): string
     {
-        $remote = (string) ($this->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $remoteValue = $this->server['REMOTE_ADDR'] ?? '127.0.0.1';
+        $remote = is_string($remoteValue) ? $remoteValue : '127.0.0.1';
 
         if (!$this->isTrustedProxy($remote)) {
             return $remote;
@@ -800,14 +866,28 @@ class HttpRequest
     private function cidrMatch(string $ip, string $cidr): bool
     {
         [$subnet, $bits] = array_pad(explode('/', $cidr, 2), 2, '32');
-        $ipL   = ip2long($ip);
-        $subL  = ip2long($subnet);
-        if ($ipL === false || $subL === false) {
+        $ipBin = @inet_pton(trim($ip));
+        $subnetBin = @inet_pton(trim($subnet));
+        if ($ipBin === false || $subnetBin === false || strlen($ipBin) !== strlen($subnetBin)) {
             return false;
         }
-        $bits = max(0, min(32, (int) $bits));
-        $mask = $bits === 0 ? 0 : (-1 << (32 - $bits));
-        return ($ipL & $mask) === ($subL & $mask);
+
+        $maxBits = strlen($ipBin) * 8;
+        $prefix = max(0, min($maxBits, (int) $bits));
+        $fullBytes = intdiv($prefix, 8);
+        $remainingBits = $prefix % 8;
+
+        if ($fullBytes > 0 && substr($ipBin, 0, $fullBytes) !== substr($subnetBin, 0, $fullBytes)) {
+            return false;
+        }
+        if ($remainingBits === 0) {
+            return true;
+        }
+
+        $mask = (0xff << (8 - $remainingBits)) & 0xff;
+        $ipByte = ord($ipBin[$fullBytes]);
+        $subnetByte = ord($subnetBin[$fullBytes]);
+        return ($ipByte & $mask) === ($subnetByte & $mask);
     }
 
     /* ==================================================================
