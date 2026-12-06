@@ -137,6 +137,46 @@ Create `resources/views/home.view.php`:
 
 `{{ $title }}` renders and HTML-escapes a value. Use `{!! $html !!}` only when you intentionally need to render trusted, already-sanitized HTML.
 
+Layouts, reusable components, and named slots compose from view templates:
+
+```php
+@component('components.card', ['title' => $title])
+    @slot('header')
+        <p>Account details</p>
+    @endslot
+    <p>Card body</p>
+@endcomponent
+```
+
+Component templates use the `.frag.php` extension. Their default content is available as `{{ $slot }}` and named content as `{{ $slots['header'] }}`. Slot content is trusted markup captured from the template; continue to escape ordinary data with `{{ ... }}`.
+
+For request-specific shared values, locale, and composers, pass a `ViewContext` rather than changing process-wide defaults:
+
+```php
+$context = (new ViewContext(['account' => $account], 'fr', [
+    'fr' => ['account.welcome' => 'Bonjour :name'],
+]))->composer('components.*', function (View $view): void {
+    $view->with('compact', true);
+});
+
+$html = View::make('account', [], $context)->render();
+```
+
+`@lang('account.welcome', ['name' => $account->name])` escapes translated output. `@choice('cart.items', $count)` supports `zero`, `one`, and `other` translation forms. `@json($value)` uses script-safe JSON flags. Views may also define custom directives with `View::directive('uppercase', fn (string $expression) => '...')`; the callback receives the original expression and must return trusted PHP source.
+
+For production assets, configure the build output directory and its Vite-style manifest once:
+
+```php
+View::setAssetsPath('/var/www/app/public/build');
+View::setAssetsUrl('/build/');
+View::setAssetManifest('/var/www/app/public/build/manifest.json');
+View::setCspNonce($requestNonce);
+```
+
+Then `@assetEntry('src/app.js')` emits manifest-backed stylesheet, module-preload, and module-script tags, including manifest integrity metadata where available. Existing `asset()`, `style()`, and `script()` calls remain supported.
+
+`$view->renderTo($writer)` streams simple templates in chunks; templates using layouts, sections, components, or directives are buffered to preserve their rendering semantics. For expensive fragments, `View::rememberFragment($key, $ttl, $render, $varyBy)` caches trusted rendered HTML. Always include every user-, tenant-, and permission-specific input in `$varyBy`; the current locale and CSP nonce are included automatically.
+
 ## Routes that do more
 
 Route parameters are passed to controller methods:

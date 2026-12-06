@@ -9,6 +9,7 @@ use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 class ViewRenderer
 {
     protected ViewCompilerInterface $compiler;
+    protected ?string $compilerFingerprint = null;
 
     protected array $extensionMap = [
         'view'     => '.view.php',
@@ -71,15 +72,48 @@ class ViewRenderer
         return $realFile;
     }
 
-    public function getCacheFilePath(string $sourcePath): string
+    public function getCacheFilePath(string $sourcePath, ?string $fingerprint = null): string
     {
-        return ViewConfig::getCachePath() . md5($sourcePath) . '.php';
+        $suffix = $fingerprint === null ? '' : '.' . $fingerprint;
+        return ViewConfig::getCachePath() . md5($sourcePath) . $suffix . '.php';
     }
 
     /**
      * Compile (if needed) and execute a view, returning its output.
      */
     public function compileAndInclude(string $view, string $type, array $data): string
+    {
+        $cacheFile = $this->prepareCacheFile($view, $type);
+        return $this->evaluate($cacheFile, $data, $view);
+    }
+
+    public function canStream(string $view): bool
+    {
+        $sourcePath = $this->resolveViewPath($view, 'view');
+        if ($sourcePath === null) {
+            throw new MachinjiriException("View file not found: {$view} (type: view)");
+        }
+
+        $content = file_get_contents($sourcePath);
+        if ($content === false) {
+            throw new MachinjiriException("Unable to read view source: {$sourcePath}");
+        }
+
+        return preg_match('/@|<%|\\bView\\s*::/i', $content) !== 1;
+    }
+
+    public function streamAndInclude(
+        string $view,
+        string $type,
+        array $data,
+        callable $write,
+        int $chunkSize
+    ): void {
+        $cacheFile = $this->prepareCacheFile($view, $type);
+        $this->evaluateTo($cacheFile, $data, $view, $write, $chunkSize);
+    }
+
+    protected function prepareCacheFile(string $view, string $type): string
     {
         $sourcePath = $this->resolveViewPath($view, $type);
         if (!$sourcePath) {
@@ -91,35 +125,30 @@ class ViewRenderer
             throw new MachinjiriException("Unable to create view cache directory: {$cachePath}");
         }
 
-        $cacheFile = $this->getCacheFilePath($sourcePath);
-
-        if ($this->needsCompile($sourcePath, $cacheFile)) {
-            $this->compileToCache($sourcePath, $cacheFile);
+        $content = file_get_contents($sourcePath);
+        if ($content === false) {
+            throw new MachinjiriException("Unable to read view source: {$sourcePath}");
         }
 
-        return $this->evaluate($cacheFile, $data);
+        $fingerprint = $this->fingerprintContent($content);
+        $cacheFile = $this->getCacheFilePath($sourcePath, $fingerprint);
+        if ($this->needsCompile($cacheFile)) {
+            $this->compileToCache($sourcePath, $cacheFile, $content);
+        }
+
+        return $cacheFile;
     }
 
-    protected function needsCompile(string $source, string $cache): bool
+    protected function needsCompile(string $cache): bool
     {
-        if (!is_file($cache)) {
-            return true;
-        }
-        $srcTime   = filemtime($source) ?: 0;
-        $cacheTime = filemtime($cache)  ?: 0;
-        return $srcTime > $cacheTime;
+        return !is_file($cache);
     }
 
     /**
      * Compile the source and atomically publish the cache file.
      */
-    protected function compileToCache(string $source, string $cache): void
+    protected function compileToCache(string $source, string $cache, string $content): void
     {
-        $content  = file_get_contents($source);
-        if ($content === false) {
-            throw new MachinjiriException("Unable to read view source: {$source}");
-        }
-
         $compiled = $this->compiler->compile($content, $source);
 
         $tmp = $cache . '.' . bin2hex(random_bytes(8)) . '.tmp';
@@ -136,6 +165,36 @@ class ViewRenderer
         @chmod($cache, 0644);
     }
 
+    protected function fingerprintContent(string $content): string
+    {
+        if ($this->compilerFingerprint === null) {
+            $reflection = new \ReflectionClass($this->compiler);
+            $compilerFile = $reflection->getFileName();
+            $compilerHash = $compilerFile !== false && is_file($compilerFile)
+                ? (hash_file('sha256', $compilerFile) ?: '')
+                : '';
+
+            $this->compilerFingerprint = hash(
+                'sha256',
+                get_class($this->compiler)
+                    . "\0"
+                    . PHP_VERSION_ID
+                    . "\0"
+                    . $compilerHash
+            );
+        }
+
+        $directiveVersion = $this->compiler instanceof ViewCompiler
+            ? $this->compiler->cacheVersion()
+            : '';
+
+        return hash(
+            'sha256',
+            "view-cache-v2\0" . $this->compilerFingerprint . "\0"
+                . $directiveVersion . "\0" . $content
+        );
+    }
+
     /**
      * Evaluate a compiled view file with the given data.
      *
@@ -143,20 +202,109 @@ class ViewRenderer
      * template variables. EXTR_OVERWRITE lets templates intentionally
      * shadow extracted values, which matches Blade-style behaviour.
      */
-    protected function evaluate(string $__viewCacheFile, array $__viewData): string
+    protected function evaluate(
+        string $__viewCacheFile,
+        array $__viewData,
+        string $__viewName
+    ): string
     {
-        return (function (string $__viewCacheFile, array $__viewData): string {
+        return (function (string $__viewCacheFile, array $__viewData, string $__viewName): string {
             extract($__viewData, EXTR_OVERWRITE);
 
             ob_start();
+            $bufferLevel = ob_get_level();
             try {
                 include $__viewCacheFile;
+            } catch (\ParseError $exception) {
+                while (ob_get_level() >= $bufferLevel) {
+                    ob_end_clean();
+                }
+                throw new MachinjiriException(
+                    "Invalid compiled template for view '{$__viewName}': {$exception->getMessage()}",
+                    0,
+                    $exception
+                );
             } catch (\Throwable $e) {
-                ob_end_clean();
+                while (ob_get_level() >= $bufferLevel) {
+                    ob_end_clean();
+                }
                 throw $e;
             }
-            return ob_get_clean();
-        })($__viewCacheFile, $__viewData);
+            if (ob_get_level() < $bufferLevel) {
+                throw new MachinjiriException(
+                    "View '{$__viewName}' closed an output buffer owned by the renderer"
+                );
+            }
+            while (ob_get_level() > $bufferLevel) {
+                $nested = ob_get_clean();
+                if ($nested === false) {
+                    throw new MachinjiriException("Unable to close nested output buffer in view '{$__viewName}'");
+                }
+                echo $nested;
+            }
+            return (string) ob_get_clean();
+        })($__viewCacheFile, $__viewData, $__viewName);
+    }
+
+    protected function evaluateTo(
+        string $cacheFile,
+        array $data,
+        string $view,
+        callable $write,
+        int $chunkSize
+    ): void {
+        (function (
+            string $__viewCacheFile,
+            array $__viewData,
+            string $__viewName,
+            callable $__viewWrite,
+            int $__viewChunkSize
+        ): void {
+            extract($__viewData, EXTR_OVERWRITE);
+            ob_start(
+                static function (string $chunk, int $phase) use ($__viewWrite, $__viewChunkSize): string {
+                    if (($phase & PHP_OUTPUT_HANDLER_CLEAN) === 0 && $chunk !== '') {
+                        for ($offset = 0, $length = strlen($chunk); $offset < $length; $offset += $__viewChunkSize) {
+                            $__viewWrite(substr($chunk, $offset, $__viewChunkSize));
+                        }
+                    }
+                    return '';
+                },
+                $__viewChunkSize
+            );
+            $bufferLevel = ob_get_level();
+
+            try {
+                include $__viewCacheFile;
+                if (ob_get_level() < $bufferLevel) {
+                    throw new MachinjiriException(
+                        "View '{$__viewName}' closed an output buffer owned by the renderer"
+                    );
+                }
+                while (ob_get_level() > $bufferLevel) {
+                    $nested = ob_get_clean();
+                    if ($nested === false) {
+                        throw new MachinjiriException(
+                            "Unable to close nested output buffer in view '{$__viewName}'"
+                        );
+                    }
+                    echo $nested;
+                }
+                ob_end_flush();
+            } catch (\Throwable $exception) {
+                while (ob_get_level() >= $bufferLevel) {
+                    ob_end_clean();
+                }
+                if ($exception instanceof \ParseError) {
+                    throw new MachinjiriException(
+                        "Invalid compiled template for view '{$__viewName}': {$exception->getMessage()}",
+                        0,
+                        $exception
+                    );
+                }
+                throw $exception;
+            }
+        })($cacheFile, $data, $view, $write, $chunkSize);
     }
 
     // ---------------------------------------------------------------------
@@ -172,6 +320,11 @@ class ViewRenderer
 
         $count = 0;
         foreach (glob($dir . '*.php') ?: [] as $file) {
+            if (@unlink($file)) {
+                $count++;
+            }
+        }
+        foreach (glob($dir . 'fragments' . DIRECTORY_SEPARATOR . '*.html') ?: [] as $file) {
             if (@unlink($file)) {
                 $count++;
             }
@@ -223,9 +376,14 @@ class ViewRenderer
                 continue;
             }
             $source = $file->getPathname();
-            $cache  = $this->getCacheFilePath($source);
-            if ($this->needsCompile($source, $cache)) {
-                $this->compileToCache($source, $cache);
+            $content = file_get_contents($source);
+            if ($content === false) {
+                throw new MachinjiriException("Unable to read view source: {$source}");
+            }
+            $fingerprint = $this->fingerprintContent($content);
+            $cache = $this->getCacheFilePath($source, $fingerprint);
+            if ($this->needsCompile($cache)) {
+                $this->compileToCache($source, $cache, $content);
                 $count++;
             }
         }
