@@ -6,6 +6,7 @@ namespace Mlangeni\Machinjiri\Core\Debug;
 
 use Mlangeni\Machinjiri\Core\Container;
 use Mlangeni\Machinjiri\Core\Exceptions\ErrorHandler;
+use Mlangeni\Machinjiri\Core\Assets\Font as FontAssets;
 use ReflectionFunction;
 use ReflectionObject;
 use DateTimeInterface;
@@ -220,11 +221,17 @@ final class Dumper
 
         self::$seenObjects = [];
         echo '<section class="machinjiri-dump cozy-dump" aria-label="Variable dump">';
-        echo '<div class="dump-header"><span class="dump-mark" aria-hidden="true">&gt;</span>';
-        echo '<span class="dump-title">Machinjiri Dumper</span><span class="dump-badge">PHP</span></div>';
-        echo '<pre class="dump-content">';
+        echo '<div class="dump-header">';
+        echo '<div class="dump-brand"><span class="dump-mark" aria-hidden="true">&gt;_</span>';
+        echo '</div>';
+        echo '<div class="dump-actions"><span class="dump-badge">PHP</span>';
+        echo '<button class="dump-copy" type="button" aria-label="Copy dumped value">Copy</button></div>';
+        echo '</div>';
+        echo '<div class="dump-content-shell"><pre class="dump-content">';
         self::formatHtml($var, 0);
-        echo '</pre></section>' . "\n";
+        echo '</pre></div>';
+        echo '<script>(()=>{const dump=document.currentScript?.previousElementSibling?.closest(".machinjiri-dump");if(!dump)return;const button=dump.querySelector(".dump-copy");const content=dump.querySelector(".dump-content");button?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(content.innerText);button.textContent="Copied";setTimeout(()=>button.textContent="Copy",1400)}catch{button.textContent="Select";const range=document.createRange();range.selectNodeContents(content);const selection=getSelection();selection?.removeAllRanges();selection?.addRange(range)}})})()</script>';
+        echo '</section>' . "\n";
     }
 
     private static function formatHtml(mixed $var, int $depth = 0): void
@@ -413,78 +420,113 @@ final class Dumper
 
     private static function getStyles(): string
     {
+        $fontCss = FontAssets::css();
+
         return <<<CSS
 <style>
+{$fontCss}
+
 .machinjiri-dump.cozy-dump {
     --dump-panel: rgba(255, 255, 255, 0.88);
-    --dump-header: rgba(109, 91, 208, 0.04);
-    --dump-border: rgba(109, 91, 208, 0.16);
-    --dump-text: #1f2430;
-    --dump-muted: #5f6676;
-    --dump-primary: #6d5bd0;
-    --dump-primary-strong: #4d3eb6;
-    --dump-primary-soft: #efeaff;
-    --dump-string: #26734d;
-    --dump-number: #3866a8;
-    --dump-key: #6554b8;
-    --dump-property: #a45b20;
-    --dump-danger: #c83d4b;
-    --dump-shadow: 0 14px 36px rgba(44, 34, 87, 0.12);
-    margin: 1rem 0;
+    --dump-header: rgba(168, 77, 50, 0.04);
+    --dump-border: rgba(168, 77, 50, 0.16);
+    --dump-text: #26211e;
+    --dump-muted: #6f665f;
+    --dump-primary: #a84d32;
+    --dump-primary-strong: #7c3422;
+    --dump-primary-soft: #f8e9e2;
+    --dump-string: #2f7d5b;
+    --dump-number: #3d6689;
+    --dump-key: #8a4a69;
+    --dump-property: #a66a14;
+    --dump-danger: #c73e37;
+    --dump-resource: #6f665f;
+    --dump-shadow: 0 14px 36px rgba(86, 54, 41, 0.12);
+    position: relative;
+    margin: 1.25rem 0;
     overflow: hidden;
     color: var(--dump-text);
     background: var(--dump-panel);
     border: 1px solid var(--dump-border);
-    border-radius: 16px;
+    border-radius: 18px;
     box-shadow: var(--dump-shadow);
     backdrop-filter: blur(10px);
-    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-family: "Machinjiri", monospace;
     font-size: 13px;
     line-height: 1.65;
 }
 .machinjiri-dump.cozy-dump .dump-header {
     display: flex;
     align-items: center;
-    gap: 9px;
-    min-height: 46px;
-    padding: 9px 16px;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 58px;
+    padding: 10px 12px 10px 14px;
     background: var(--dump-header);
     border-bottom: 1px solid var(--dump-border);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Machinjiri", sans-serif;
+}
+.machinjiri-dump.cozy-dump .dump-brand,
+.machinjiri-dump.cozy-dump .dump-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 .machinjiri-dump.cozy-dump .dump-mark {
     display: grid;
-    width: 23px;
-    height: 23px;
+    width: 34px;
+    height: 34px;
     place-items: center;
     color: #fff;
     background: linear-gradient(135deg, var(--dump-primary), var(--dump-primary-strong));
-    border-radius: 7px;
-    font-size: 15px;
-    font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 10px;
+    box-shadow: 0 7px 16px rgba(168,77,50,0.18);
+    font-family: "Machinjiri", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
 }
 .machinjiri-dump.cozy-dump .dump-title {
     color: var(--dump-text);
-    font-size: 0.84rem;
-    font-weight: 650;
-    letter-spacing: 0.01em;
+    font-size: 0.9rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
 }
 .machinjiri-dump.cozy-dump .dump-badge {
-    margin-left: auto;
-    padding: 4px 9px;
+    padding: 5px 8px;
     color: var(--dump-primary-strong);
     background: var(--dump-primary-soft);
     border: 1px solid var(--dump-border);
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.64rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
+}
+.machinjiri-dump.cozy-dump .dump-copy {
+    min-height: 32px;
+    padding: 0 10px;
+    color: var(--dump-muted);
+    background: transparent;
+    border: 1px solid var(--dump-border);
+    border-radius: 9px;
+    font-family: "Machinjiri", sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.machinjiri-dump.cozy-dump .dump-copy:hover {
+    color: var(--dump-primary-strong);
+    background: var(--dump-primary-soft);
+}
+.machinjiri-dump.cozy-dump .dump-content-shell {
+    position: relative;
 }
 .machinjiri-dump.cozy-dump .dump-content {
     max-height: 70vh;
     margin: 0;
-    padding: 16px 18px;
+    padding: 16px 18px 16px 14px;
     overflow-x: auto;
     color: inherit;
     white-space: pre-wrap;
@@ -506,20 +548,21 @@ final class Dumper
 
 @media (prefers-color-scheme: dark) {
     .machinjiri-dump.cozy-dump {
-        --dump-panel: rgba(22, 24, 37, 0.92);
-        --dump-header: rgba(18, 22, 35, 0.9);
-        --dump-border: rgba(173, 160, 255, 0.16);
-        --dump-text: #edf2ff;
-        --dump-muted: #a4acc5;
-        --dump-primary: #a78bfa;
-        --dump-primary-strong: #c4b5fd;
-        --dump-primary-soft: rgba(167, 139, 250, 0.12);
-        --dump-string: #86d6a5;
-        --dump-number: #93c5fd;
-        --dump-key: #c4b5fd;
-        --dump-property: #f0b37e;
-        --dump-danger: #f87171;
-        --dump-shadow: 0 18px 40px rgba(10, 8, 20, 0.5);
+        --dump-panel: rgba(32, 27, 24, 0.92);
+        --dump-header: rgba(23, 19, 17, 0.9);
+        --dump-border: rgba(217, 138, 98, 0.16);
+        --dump-text: #f5f0eb;
+        --dump-muted: #bbb1a8;
+        --dump-primary: #d98a62;
+        --dump-primary-strong: #f1b18e;
+        --dump-primary-soft: rgba(217, 138, 98, 0.12);
+        --dump-string: #72c69a;
+        --dump-number: #8cb4d6;
+        --dump-key: #d6a0ab;
+        --dump-property: #ddb66c;
+        --dump-danger: #f07a72;
+        --dump-resource: #bbb1a8;
+        --dump-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
     }
 }
 
@@ -530,18 +573,18 @@ final class Dumper
     }
 }
 .machinjiri-dump.cozy-dump pre { margin: 0; white-space: pre-wrap; word-wrap: break-word; font-family: inherit; }
-.machinjiri-dump .dump-null     { color: #52413c; font-weight: 700; }
-.machinjiri-dump .dump-bool     { color: #ce402e; font-weight: 700; }
+.machinjiri-dump .dump-null     { color: var(--dump-muted); font-weight: 700; }
+.machinjiri-dump .dump-bool     { color: var(--dump-danger); font-weight: 700; }
 .machinjiri-dump .dump-int,
-.machinjiri-dump .dump-float    { color: #54748d; }
-.machinjiri-dump .dump-string   { color: #4a8139; }
-.machinjiri-dump .dump-array    { color: #c29054; font-weight: 700; }
-.machinjiri-dump .dump-object   { color: #7a2e31; font-weight: 700; }
-.machinjiri-dump .dump-resource { color: #9B6B9E; }
-.machinjiri-dump .dump-key      { color: #132524b4; }
-.machinjiri-dump .dump-property { color: #88470e; }
-.machinjiri-dump .dump-unknown  { color: #888; }
-.machinjiri-dump em             { color: #b33; font-style: italic; }
+.machinjiri-dump .dump-float    { color: var(--dump-number); }
+.machinjiri-dump .dump-string   { color: var(--dump-string); }
+.machinjiri-dump .dump-array    { color: var(--dump-property); font-weight: 700; }
+.machinjiri-dump .dump-object   { color: var(--dump-primary-strong); font-weight: 700; }
+.machinjiri-dump .dump-resource { color: var(--dump-resource); }
+.machinjiri-dump .dump-key      { color: var(--dump-key); }
+.machinjiri-dump .dump-property { color: var(--dump-property); }
+.machinjiri-dump .dump-unknown  { color: var(--dump-muted); }
+.machinjiri-dump em             { color: var(--dump-danger); font-style: italic; }
 </style>
 CSS;
     }

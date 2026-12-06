@@ -3,12 +3,11 @@
 namespace Mlangeni\Machinjiri\Core\Routing;
 
 use Mlangeni\Machinjiri\Core\Container;
-use Mlangeni\Machinjiri\Core\Exceptions\{MachinjiriException, ViewEngineException};
+use Mlangeni\Machinjiri\Core\Assets\Font as FontAssets;
+use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
 use Mlangeni\Machinjiri\Core\Http\HttpResponse;
 use Mlangeni\Machinjiri\Core\Views\View;
-use Mlangeni\Machinjiri\Core\Routing\Attributes\Cors as CorsAttribute;
-use Mlangeni\Machinjiri\Core\Routing\Attributes\Middleware as MiddlewareAttribute;
 
 class Router
 {
@@ -667,6 +666,21 @@ class Router
         $appName = htmlspecialchars(ucfirst(env('APP_NAME', 'Machinjiri')), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $message = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $description = htmlspecialchars($description ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $statusLabel = match ($code) {
+            400 => 'Bad request',
+            401 => 'Unauthorized',
+            403 => 'Forbidden',
+            404 => 'Not found',
+            405 => 'Method not allowed',
+            429 => 'Too many requests',
+            500 => 'Server error',
+            503 => 'Unavailable',
+            default => 'Request error',
+        };
+        $descriptionMarkup = $description !== ''
+            ? '<p class="error-description">' . $description . '</p>'
+            : '';
+        $fontCss = FontAssets::css();
         return <<<HTML
 <!DOCTYPE html>
 <html lang="en">
@@ -676,38 +690,40 @@ class Router
     <meta name="color-scheme" content="light dark" />
     <title>{$code} · {$appName}</title>
     <style>
+        {$fontCss}
+
         :root {
             color-scheme: light;
-            --bg: #f5f3ff;
+            --bg: #f8f5f1;
             --panel: rgba(255, 255, 255, 0.82);
             --panel-strong: #ffffff;
-            --border: rgba(109, 91, 208, 0.14);
-            --primary: #6d5bd0;
-            --primary-strong: #4d3eb6;
-            --primary-soft: #efeaff;
-            --text: #1f2430;
-            --muted: #5f6676;
-            --danger: #ef4444;
-            --shadow: 0 22px 50px rgba(44, 34, 87, 0.14);
+            --border: rgba(168, 77, 50, 0.14);
+            --primary: #a84d32;
+            --primary-strong: #7c3422;
+            --primary-soft: #f8e9e2;
+            --text: #26211e;
+            --muted: #6f665f;
+            --danger: #c73e37;
+            --shadow: 0 22px 50px rgba(86, 54, 41, 0.12);
             --radius: 22px;
-            --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
-            --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --mono: "Machinjiri", monospace;
+            --sans: "Machinjiri", sans-serif;
         }
 
         @media (prefers-color-scheme: dark) {
             :root {
                 color-scheme: dark;
-                --bg: #120f1d;
-                --panel: rgba(22, 24, 37, 0.9);
-                --panel-strong: #181b2a;
-                --border: rgba(173, 160, 255, 0.16);
-                --primary: #a78bfa;
-                --primary-strong: #c4b5fd;
-                --primary-soft: rgba(167, 139, 250, 0.12);
-                --text: #edf2ff;
-                --muted: #a4acc5;
-                --danger: #f87171;
-                --shadow: 0 22px 50px rgba(10, 8, 20, 0.55);
+                --bg: #171311;
+                --panel: rgba(32, 27, 24, 0.9);
+                --panel-strong: #28211d;
+                --border: rgba(217, 138, 98, 0.16);
+                --primary: #d98a62;
+                --primary-strong: #f1b18e;
+                --primary-soft: rgba(217, 138, 98, 0.12);
+                --text: #f5f0eb;
+                --muted: #bbb1a8;
+                --danger: #f07a72;
+                --shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
             }
         }
 
@@ -721,12 +737,13 @@ class Router
 
         body {
             display: grid;
+            place-items: center;
             min-height: 100vh;
             margin: 0;
             padding: 24px;
             background:
-                radial-gradient(circle at top left, rgba(109, 91, 208, 0.14), transparent 32%),
-                linear-gradient(180deg, #f7f7ff 0%, var(--bg) 100%);
+                radial-gradient(circle at top left, rgba(168, 77, 50, 0.12), transparent 32%),
+                linear-gradient(180deg, #fffaf6 0%, var(--bg) 100%);
             color: var(--text);
             font-family: var(--sans);
         }
@@ -734,19 +751,20 @@ class Router
         @media (prefers-color-scheme: dark) {
             body {
                 background:
-                    radial-gradient(circle at top left, rgba(167, 139, 250, 0.18), transparent 32%),
-                    linear-gradient(180deg, #120f1d 0%, #171824 100%);
+                    radial-gradient(circle at top left, rgba(217, 138, 98, 0.16), transparent 32%),
+                    linear-gradient(180deg, #171311 0%, #201b18 100%);
             }
         }
 
         .error-shell {
-            width: min(100%, 620px);
+            width: min(100%, 760px);
             margin: 0 auto;
         }
 
         .error-container {
+            display: grid;
+            grid-template-columns: 220px minmax(0, 1fr);
             overflow: hidden;
-            padding: clamp(24px, 6vw, 42px);
             background: var(--panel);
             border: 1px solid var(--border);
             border-radius: var(--radius);
@@ -754,31 +772,84 @@ class Router
             backdrop-filter: blur(12px);
         }
 
+        .error-visual {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 350px;
+            padding: 28px;
+            overflow: hidden;
+            color: #fff;
+            background:
+                radial-gradient(circle at 15% 15%, rgba(255,255,255,0.16), transparent 34%),
+                linear-gradient(145deg, var(--primary), var(--primary-strong));
+        }
+
+        .error-visual::after {
+            position: absolute;
+            right: -54px;
+            bottom: -62px;
+            width: 150px;
+            height: 150px;
+            border: 1px solid rgba(255,255,255,0.18);
+            border-radius: 50%;
+            box-shadow:
+                0 0 0 24px rgba(255,255,255,0.06),
+                0 0 0 48px rgba(255,255,255,0.04);
+            content: "";
+        }
+
+        .error-status {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            gap: 8px;
+            padding: 7px 10px;
+            background: rgba(255,255,255,0.12);
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 999px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .error-status::before {
+            width: 7px;
+            height: 7px;
+            background: #fff;
+            border-radius: 50%;
+            content: "";
+        }
+
+        .error-code {
+            position: relative;
+            z-index: 1;
+            margin: auto 0 8px;
+            font-family: var(--mono);
+            font-size: clamp(4.2rem, 11vw, 6.2rem);
+            font-weight: 800;
+            letter-spacing: -0.09em;
+            line-height: 0.86;
+        }
+
+        .error-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 350px;
+            padding: clamp(28px, 6vw, 48px);
+        }
+
         .error-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            margin-bottom: 34px;
-        }
-
-        .error-label {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: var(--muted);
-            font-size: 0.76rem;
-            font-weight: 700;
-            letter-spacing: 0.1em;
-            text-transform: uppercase;
-        }
-
-        .error-label::before {
-            width: 8px;
-            height: 8px;
-            background: var(--danger);
-            border-radius: 50%;
-            content: "";
+            margin-bottom: 28px;
         }
 
         .app-name {
@@ -795,22 +866,11 @@ class Router
             white-space: nowrap;
         }
 
-        .error-code {
-            display: block;
-            margin-bottom: 18px;
-            color: var(--primary);
-            font-family: var(--mono);
-            font-size: clamp(4.5rem, 18vw, 7rem);
-            font-weight: 750;
-            letter-spacing: -0.09em;
-            line-height: 0.9;
-        }
-
         .error-message {
-            margin: 0 0 12px;
+            margin: 0 0 14px;
             color: var(--text);
-            font-size: clamp(1.45rem, 5vw, 2rem);
-            font-weight: 700;
+            font-size: clamp(1.55rem, 4vw, 2.25rem);
+            font-weight: 760;
             letter-spacing: -0.035em;
             line-height: 1.2;
         }
@@ -828,10 +888,11 @@ class Router
         @media (max-width: 480px) {
             body { padding: 16px; }
 
-            .error-header {
-                align-items: flex-start;
-                margin-bottom: 28px;
-            }
+            .error-container { grid-template-columns: 1fr; }
+            .error-visual { min-height: 190px; }
+            .error-code { font-size: 4.5rem; }
+            .error-panel { min-height: 0; }
+            .error-header { align-items: flex-start; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -846,13 +907,17 @@ class Router
 <body>
     <main class="error-shell">
         <section class="error-container" role="alert" aria-live="assertive">
-            <header class="error-header">
-                <span class="error-label">Request error</span>
-                <span class="app-name">{$appName}</span>
-            </header>
-            <span class="error-code">{$code}</span>
-            <h1 class="error-message">{$message}</h1>
-            <p class="error-description">{$description}</p>
+            <aside class="error-visual" aria-hidden="true">
+                <span class="error-status">{$statusLabel}</span>
+                <span class="error-code">{$code}</span>
+            </aside>
+            <article class="error-panel">
+                <header class="error-header">
+                    <span class="app-name">{$appName}</span>
+                </header>
+                <h1 class="error-message">{$message}</h1>
+                {$descriptionMarkup}
+            </article>
         </section>
     </main>
 </body>
