@@ -172,6 +172,103 @@ Router::fallback($handler);
 Router::resource('posts', PostsController::class);
 ```
 
+## Frontend development
+
+The frontend bridge connects PHP views to generated React or Angular projects
+using Vite. It reads `public/hot` in development and
+`public/build/manifest.json` after a production build. Node.js and npm are only
+needed for frontend development, not to run the PHP framework.
+
+### Generate a runnable frontend
+
+Run one command from the application directory. It creates the package scripts
+and dependencies, Vite configuration, entry point, starter component,
+framework-specific TypeScript configuration (Angular), and ignore rules; it
+then runs `npm install`.
+
+```bash
+php artisan frontend:setup react
+# or
+php artisan frontend:setup angular
+```
+
+React's generated project uses React 19 and Vite 8. The Angular option uses
+Angular 22 with Analog's Vite plugin; it is a Vite-compatible Angular setup, not
+an Angular CLI workspace. The generated `package.json` records the respective
+Node.js engine requirements.
+
+Options:
+
+```bash
+php artisan frontend:setup react --no-install # generate without npm install
+php artisan frontend:setup angular --force    # replace generated files/scripts
+```
+
+Existing package metadata and dependencies are preserved, and missing
+dependencies are added. Conflicting `dev` or `build` scripts and existing
+generated files are not overwritten unless `--force` is provided. If npm
+installation fails, generated files remain in place so the npm error can be
+fixed and installation retried.
+
+The generated entry automatically discovers components under
+`resources/js/react/components/` or `resources/js/angular/components/`; adding
+a component does not require editing a registry. Generate one with:
+
+```bash
+php artisan make:component Dashboard --framework=react
+php artisan make:component Admin/UserCard --framework=angular
+```
+
+Component names use PascalCase path segments. The generated React starter
+accepts a `title` prop; the Angular standalone starter exposes a `props` input.
+
+### Render a frontend from a view
+
+Add the generated entry tags in the document head and a mount point where the
+app should render. Use `resources/js/main.ts` for Angular. Pass only data
+intended to be visible to the browser: HTML escaping protects the markup, but
+props are client-side data and are not secret.
+
+```php
+<head>
+    <?= frontend_assets('resources/js/main.jsx') ?>
+</head>
+<body>
+    <?= frontend_mount('react', 'Dashboard', ['user' => ['name' => $user->name]]) ?>
+</body>
+```
+
+`frontend_mount()` accepts `react` or `angular`, a component identifier, props,
+and an optional mount element id. It JSON-encodes and HTML-escapes the props.
+For nested names such as `Admin/UserCard`, use the same identifier in the view:
+
+```php
+<?= frontend_assets('resources/js/main.ts') ?>
+<?= frontend_mount('angular', 'Admin/UserCard', ['title' => 'Profile']) ?>
+```
+
+### Development and production commands
+
+`frontend:dev` and `frontend:build` run the generated npm scripts. Start the PHP
+server and frontend dev server in separate terminals:
+
+```bash
+php artisan run:dev
+# In another terminal:
+php artisan frontend:dev
+
+# For production:
+php artisan frontend:build
+```
+
+For a dev server reachable from another device, set `MACHINJIRI_VITE_HOST` to a
+bind address and `MACHINJIRI_VITE_ORIGIN` to the URL the browser can reach.
+The Vite config writes that origin to `public/hot` at startup and removes the
+marker when the server closes; remove a stale marker left by a forced shutdown.
+Deploy the generated `public/build` files and manifest together. Missing
+manifests, entries, or invalid manifest paths produce an explicit error rather
+than falling back to unversioned assets.
+
 ## Everyday commands
 
 Run these from the application directory:

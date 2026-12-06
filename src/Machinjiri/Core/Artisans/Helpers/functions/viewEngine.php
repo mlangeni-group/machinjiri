@@ -1,6 +1,7 @@
 <?php
 
 use Mlangeni\Machinjiri\Core\Views\{View, Services\AssetManager};
+use Mlangeni\Machinjiri\Core\Frontend\FrontendBridge;
 
 if (!function_exists('view')) {
     /**
@@ -70,6 +71,26 @@ if (!function_exists('script')) {
     {
         return 
             (new AssetManager())->script($path, $attributes);
+    }
+}
+
+if (!function_exists('frontend_assets')) {
+    /**
+     * Render Vite development or production asset tags for a frontend entry.
+     */
+    function frontend_assets(string $entry): string
+    {
+        return (new FrontendBridge())->assets($entry);
+    }
+}
+
+if (!function_exists('frontend_mount')) {
+    /**
+     * Render a framework-neutral mount element with safely serialized props.
+     */
+    function frontend_mount(string $framework, string $component, array $props = [], string $id = 'app'): string
+    {
+        return (new FrontendBridge())->mount($framework, $component, $props, $id);
     }
 }
 
