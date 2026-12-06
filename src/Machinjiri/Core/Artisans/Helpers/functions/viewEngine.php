@@ -75,47 +75,6 @@ if (!function_exists('script')) {
     }
 }
 
-if (!function_exists('frontend_assets')) {
-    /**
-     * Render Vite development or production asset tags for a frontend entry.
-     */
-    function frontend_assets(string $entry): string
-    {
-        if (!class_exists(Mlangeni\Machinjiri\Frontend\FrontendBridge::class)) {
-            throw new MachinjiriException('FrontendBridge class not found. Make sure the frontend package is installed.');
-        }
-        return (new FrontendBridge())->assets($entry);
-    }
-}
-
-if (!function_exists('frontend_mount')) {
-    /**
-     * Render a framework-neutral mount element with safely serialized props.
-     */
-    function frontend_mount(string $framework, string $component, array $props = [], string $id = 'app'): string
-    {
-        if (!class_exists(Mlangeni\Machinjiri\Frontend\FrontendBridge::class)) {
-            throw new MachinjiriException('FrontendBridge class not found. Make sure the frontend package is installed.');
-        }
-
-        return (new FrontendBridge())->mount($framework, $component, $props, $id);
-    }
-}
-
-if (!function_exists('frontend_render')) {
-    /**
-     * Server-render a React component through the configured Node SSR service.
-     */
-    function frontend_render(string $component, array $props = [], string $id = 'app'): string
-    {
-        if (!class_exists(Mlangeni\Machinjiri\Frontend\FrontendBridge::class)) {
-            throw new MachinjiriException('FrontendBridge class not found. Make sure the frontend package is installed.');
-        }
-        
-        return (new FrontendBridge())->renderReact($component, $props, $id);
-    }
-}
-
 
 if (!function_exists('share')) {
     /**
