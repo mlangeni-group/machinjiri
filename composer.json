@@ -17,7 +17,7 @@
   ],
   "require": {
     "php": "^8.4",
-    "phpmailer/phpmailer": "^7.1",
+    "phpmailer/phpmailer": "^7.2.0",
     "symfony/console": "^5.3",
     "symfony/filesystem": "^5.3",
     "symfony/process": "^5.3",

@@ -4,6 +4,7 @@ namespace Mlangeni\Machinjiri\Core\Transport\Mail\Transport;
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception as PHPMailerException;
+use PHPMailer\PHPMailer\SMTP;
 use Mlangeni\Machinjiri\Core\Transport\Mail\MailerInterface;
 use Mlangeni\Machinjiri\Core\Transport\Mail\MailMessage;
 use Mlangeni\Machinjiri\Core\Transport\Mail\MailResponse;
@@ -44,14 +45,18 @@ class PhpMailerTransport implements MailerInterface
         $this->mailer->SMTPAuth = true;
         $this->mailer->Username = $this->config['username'];
         $this->mailer->Password = $this->config['password'];
-        $this->mailer->SMTPSecure = $this->config['encryption'];
+        $this->mailer->SMTPSecure = match (strtolower($this->config['encryption'])) {
+            'tls' => PHPMailer::ENCRYPTION_STARTTLS,
+            'ssl' => PHPMailer::ENCRYPTION_SMTPS,
+            default => $this->config['encryption'],
+        };
         $this->mailer->Port = (int) $this->config['port'];
         $this->mailer->CharSet = 'UTF-8';
         $this->mailer->setFrom(
             $this->config['from_email'],
             $this->config['from_name'] ?? ''
         );
-        $this->mailer->SMTPDebug = $this->config['debug'] ?? false;
+        $this->mailer->SMTPDebug = (int) ($this->config['debug'] ?? SMTP::DEBUG_OFF);
     }
 
     public function send(MailMessage $message): MailResponse
@@ -94,9 +99,19 @@ class PhpMailerTransport implements MailerInterface
         // Attachments
         foreach ($message->getAttachments() as $attachment) {
             if ($attachment['path']) {
-                $this->mailer->addAttachment($attachment['path'], $attachment['name'], 'base64', $attachment['type'] ?? '');
+                $this->mailer->addAttachment(
+                    $attachment['path'],
+                    $attachment['name'] ?? '',
+                    PHPMailer::ENCODING_BASE64,
+                    $attachment['type'] ?? ''
+                );
             } elseif ($attachment['content']) {
-                $this->mailer->addStringAttachment($attachment['content'], $attachment['name'], 'base64', $attachment['type'] ?? '');
+                $this->mailer->addStringAttachment(
+                    $attachment['content'],
+                    $attachment['name'],
+                    PHPMailer::ENCODING_BASE64,
+                    $attachment['type'] ?? ''
+                );
             }
         }
 
