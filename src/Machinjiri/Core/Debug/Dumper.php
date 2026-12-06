@@ -221,11 +221,17 @@ final class Dumper
 
         self::$seenObjects = [];
         echo '<section class="machinjiri-dump cozy-dump" aria-label="Variable dump">';
-        echo '<div class="dump-header"><span class="dump-mark" aria-hidden="true">&gt;</span>';
-        echo '<span class="dump-title">Machinjiri Dumper</span><span class="dump-badge">PHP</span></div>';
-        echo '<pre class="dump-content">';
+        echo '<div class="dump-header">';
+        echo '<div class="dump-brand"><span class="dump-mark" aria-hidden="true">&gt;_</span>';
+        echo '</div>';
+        echo '<div class="dump-actions"><span class="dump-badge">PHP</span>';
+        echo '<button class="dump-copy" type="button" aria-label="Copy dumped value">Copy</button></div>';
+        echo '</div>';
+        echo '<div class="dump-content-shell"><pre class="dump-content">';
         self::formatHtml($var, 0);
-        echo '</pre></section>' . "\n";
+        echo '</pre></div>';
+        echo '<script>(()=>{const dump=document.currentScript?.previousElementSibling?.closest(".machinjiri-dump");if(!dump)return;const button=dump.querySelector(".dump-copy");const content=dump.querySelector(".dump-content");button?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(content.innerText);button.textContent="Copied";setTimeout(()=>button.textContent="Copy",1400)}catch{button.textContent="Select";const range=document.createRange();range.selectNodeContents(content);const selection=getSelection();selection?.removeAllRanges();selection?.addRange(range)}})})()</script>';
+        echo '</section>' . "\n";
     }
 
     private static function formatHtml(mixed $var, int $depth = 0): void
@@ -436,12 +442,13 @@ final class Dumper
     --dump-danger: #c73e37;
     --dump-resource: #6f665f;
     --dump-shadow: 0 14px 36px rgba(86, 54, 41, 0.12);
-    margin: 1rem 0;
+    position: relative;
+    margin: 1.25rem 0;
     overflow: hidden;
     color: var(--dump-text);
     background: var(--dump-panel);
     border: 1px solid var(--dump-border);
-    border-radius: 16px;
+    border-radius: 18px;
     box-shadow: var(--dump-shadow);
     backdrop-filter: blur(10px);
     font-family: "Machinjiri", monospace;
@@ -451,46 +458,75 @@ final class Dumper
 .machinjiri-dump.cozy-dump .dump-header {
     display: flex;
     align-items: center;
-    gap: 9px;
-    min-height: 46px;
-    padding: 9px 16px;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 58px;
+    padding: 10px 12px 10px 14px;
     background: var(--dump-header);
     border-bottom: 1px solid var(--dump-border);
     font-family: "Machinjiri", sans-serif;
 }
+.machinjiri-dump.cozy-dump .dump-brand,
+.machinjiri-dump.cozy-dump .dump-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
 .machinjiri-dump.cozy-dump .dump-mark {
     display: grid;
-    width: 23px;
-    height: 23px;
+    width: 34px;
+    height: 34px;
     place-items: center;
     color: #fff;
     background: linear-gradient(135deg, var(--dump-primary), var(--dump-primary-strong));
-    border-radius: 7px;
-    font-size: 15px;
-    font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 10px;
+    box-shadow: 0 7px 16px rgba(168,77,50,0.18);
+    font-family: "Machinjiri", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
 }
 .machinjiri-dump.cozy-dump .dump-title {
     color: var(--dump-text);
-    font-size: 0.84rem;
-    font-weight: 650;
-    letter-spacing: 0.01em;
+    font-size: 0.9rem;
+    font-weight: 750;
+    letter-spacing: -0.015em;
 }
 .machinjiri-dump.cozy-dump .dump-badge {
-    margin-left: auto;
-    padding: 4px 9px;
+    padding: 5px 8px;
     color: var(--dump-primary-strong);
     background: var(--dump-primary-soft);
     border: 1px solid var(--dump-border);
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.64rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
+}
+.machinjiri-dump.cozy-dump .dump-copy {
+    min-height: 32px;
+    padding: 0 10px;
+    color: var(--dump-muted);
+    background: transparent;
+    border: 1px solid var(--dump-border);
+    border-radius: 9px;
+    font-family: "Machinjiri", sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.machinjiri-dump.cozy-dump .dump-copy:hover {
+    color: var(--dump-primary-strong);
+    background: var(--dump-primary-soft);
+}
+.machinjiri-dump.cozy-dump .dump-content-shell {
+    position: relative;
 }
 .machinjiri-dump.cozy-dump .dump-content {
     max-height: 70vh;
     margin: 0;
-    padding: 16px 18px;
+    padding: 16px 18px 16px 14px;
     overflow-x: auto;
     color: inherit;
     white-space: pre-wrap;
