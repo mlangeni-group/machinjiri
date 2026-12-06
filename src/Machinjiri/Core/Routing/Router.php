@@ -7,6 +7,7 @@ use Mlangeni\Machinjiri\Core\Assets\Font as FontAssets;
 use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
 use Mlangeni\Machinjiri\Core\Http\HttpResponse;
+use Mlangeni\Machinjiri\Core\Performance\Insight\Insight;
 use Mlangeni\Machinjiri\Core\Views\View;
 
 class Router
@@ -31,10 +32,12 @@ class Router
     protected $constraints;
 
     private Container $container;
+    private ?Insight $insight;
 
     private function __construct(?RoutingConfig $config = null)
     {
         $this->container = Container::instancePresent() ? Container::getInstance() : null;   
+        $this->insight = Insight::current();
         $this->config = $config ?? $this->container->resolve(RoutingConfig::class);
         $this->httpRequest = HttpRequest::createFromGlobals();
         $this->httpResponse = new HttpResponse();
@@ -321,6 +324,23 @@ class Router
     }
 
     public function instanceDispatch(): void
+    {
+        $this->insight?->startRequest($this->httpRequest->getMethod(), $this->httpRequest->getUri());
+
+        try {
+            $this->dispatchRequest();
+        } finally {
+            if (!$this->httpResponse->isSent()) {
+                $this->insight?->recordResponse(
+                    $this->httpResponse->getStatusCode(),
+                    strlen($this->httpResponse->getBody())
+                );
+            }
+            $this->insight?->finishRequest();
+        }
+    }
+
+    private function dispatchRequest(): void
     {
         // if app is in maintenance render maintenance page
         if ($this->container->isDownForMaintenance()) {
