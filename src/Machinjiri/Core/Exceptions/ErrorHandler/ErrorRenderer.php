@@ -420,6 +420,7 @@ class ErrorRenderer
         $appName = ucfirst(getenv("APP_NAME") ?? "Machinjiri");
         $appVersion = getenv("APP_VERSION") ?? "1.0.0";
         $environment = getenv("APP_ENV") ?? "development";
+        $cinnamonBackground = self::cinnamonBackgroundImage();
 
         echo <<<HTML
 <!DOCTYPE html>
@@ -467,8 +468,10 @@ class ErrorRenderer
 
             body {
                 background:
+                    url("{$cinnamonBackground}") repeat,
                     radial-gradient(circle at top left, rgba(217, 138, 98, 0.16), transparent 30%),
                     linear-gradient(180deg, #171311 0%, #201b18 100%);
+                background-size: 240px 240px, auto, auto;
             }
 
             .panel,
@@ -500,8 +503,10 @@ class ErrorRenderer
             min-height: 100vh;
             font-family: var(--sans);
             background:
+                url("{$cinnamonBackground}") repeat,
                 radial-gradient(circle at top left, rgba(168, 77, 50, 0.12), transparent 30%),
                 linear-gradient(180deg, #fffaf6 0%, #f8f5f1 100%);
+            background-size: 240px 240px, auto, auto;
             color: var(--text);
         }
 
@@ -1110,6 +1115,7 @@ HTML;
         $appName = getenv("APP_NAME") ?? "Machinjiri";
         $environment = getenv("APP_ENV") ?? "production";
         $fontCss = FontAssets::css();
+        $cinnamonBackground = self::cinnamonBackgroundImage();
 
         echo <<<HTML
 <!DOCTYPE html>
@@ -1150,8 +1156,10 @@ HTML;
 
             body {
                 background:
+                    url("{$cinnamonBackground}") repeat,
                     radial-gradient(circle at top left, rgba(217, 138, 98, 0.16), transparent 28%),
                     linear-gradient(180deg, #171311 0%, #201b18 100%);
+                background-size: 240px 240px, auto, auto;
             }
 
             .error-card,
@@ -1171,8 +1179,10 @@ HTML;
             display: grid;
             place-items: center;
             background:
+                url("{$cinnamonBackground}") repeat,
                 radial-gradient(circle at top left, rgba(168, 77, 50, 0.12), transparent 28%),
                 linear-gradient(180deg, #fffaf6 0%, #f8f5f1 100%);
+            background-size: 240px 240px, auto, auto;
             font-family: var(--font);
             color: var(--text);
             padding: 24px;
@@ -1324,6 +1334,22 @@ HTML;
     private static function request(): HttpRequest
     {
         return ErrorHandler::httpRequest();
+    }
+
+    private static function cinnamonBackgroundImage(): string
+    {
+        $svg = <<<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+<g transform="rotate(-35 120 120)" fill="#a84d32" fill-opacity=".055" stroke="#7c3422" stroke-opacity=".07" stroke-width="2">
+<rect x="35" y="73" width="170" height="24" rx="12"/>
+<path d="M184 74v22m-139-20v18m18-21v24m19-24v24m19-24v24m19-24v24m19-24v24"/>
+<rect x="62" y="116" width="125" height="19" rx="9.5"/>
+<path d="M168 117v17m-88-18v19m20-19v19m20-19v19m20-19v19"/>
+</g>
+</svg>
+SVG;
+
+        return 'data:image/svg+xml,' . rawurlencode($svg);
     }
     
 }
