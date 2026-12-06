@@ -9,7 +9,6 @@ use Mlangeni\Machinjiri\Core\Database\Utility\DatabaseBackupCommands;
 use Mlangeni\Machinjiri\Core\Artisans\Terminal\Commands\{
     App,
     DatabaseCommands,
-    FrontendCommands,
     NotificationCommand,
     Network,
     PHPServerCommands,
@@ -32,7 +31,6 @@ class Terminal extends Application
         QueueWorkerCommand::class,
         TaskSchedulerCommand::class,
         ViewCommands::class,
-        FrontendCommands::class,
         WebhookCommand::class,
         Network::class,
         DatabaseCommands::class,
