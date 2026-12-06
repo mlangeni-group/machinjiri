@@ -1,0 +1,58 @@
+name: Community discussion
+about: Ask a question, share an idea, or start a conversation about Machinjiri
+title: "[Discussion]: "
+labels: []
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for questions, design conversations, feedback, or things you've built with Machinjiri.
+        For reproducible bugs or feature requests, please use the matching issue template instead.
+
+  - type: dropdown
+    id: discussion_type
+    attributes:
+      label: What would you like to discuss?
+      options:
+        - Question or help
+        - Idea or design feedback
+        - Showcase or community project
+        - General discussion
+    validations:
+      required: true
+
+  - type: input
+    id: framework_area
+    attributes:
+      label: Framework area
+      description: For example, routing, views, database, jobs, or the CLI.
+      placeholder: Routing
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What are you working on or thinking about? Include a small example or relevant details if useful.
+      placeholder: Describe the situation and any approaches you've already considered.
+    validations:
+      required: true
+
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would be helpful?
+      description: Share the question you want answered, feedback you're seeking, or outcome you'd like from this conversation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and references
+      description: Optional Machinjiri/PHP versions, links, or relevant output. Remove secrets and personal information before posting.
+      render: text
+    validations:
+      required: false
