@@ -167,6 +167,16 @@ class AuthManager
         return $this->guard()->id();
     }
 
+    public function hasRole(string $role): bool
+    {
+        return $this->user()?->hasRole($role) ?? false;
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return $this->user()?->hasPermission($permission) ?? false;
+    }
+
     public function attempt(array $credentials, bool $remember = false): bool
     {
         $result = $this->guard()->attempt($credentials, $remember);

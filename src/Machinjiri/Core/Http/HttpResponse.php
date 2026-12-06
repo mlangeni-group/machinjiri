@@ -199,6 +199,31 @@ class HttpResponse
         return $this;
     }
 
+    public function setPaginatedJsonBody(
+        array $data,
+        int $total,
+        int $perPage,
+        int $currentPage,
+        int $options = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT
+    ): self {
+        if ($total < 0 || $perPage < 1 || $currentPage < 1) {
+            throw new \InvalidArgumentException('Pagination totals must be non-negative and page values must be positive.');
+        }
+
+        $this->setStatusCode(200);
+
+        return $this->setJsonBody([
+            'success' => true,
+            'data' => $data,
+            'meta' => [
+                'current_page' => $currentPage,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => max(1, (int) ceil($total / $perPage)),
+            ],
+        ], $options);
+    }
+
     public function isSent(): bool
     {
         return $this->sent;

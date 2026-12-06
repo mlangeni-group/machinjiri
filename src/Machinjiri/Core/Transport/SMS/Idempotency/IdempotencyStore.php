@@ -16,7 +16,7 @@ class IdempotencyStore
 
     public function isProcessed(string $key): bool
     {
-        return $this->cache->has("sms_{$key}") !== null;
+        return $this->cache->has("sms_{$key}");
     }
 
     public function markProcessed(string $key): void

@@ -194,9 +194,9 @@ class CacheManager
         return $this->store()->get($key, $default);
     }
 
-    public function has(string $key, mixed $default = null): mixed
+    public function has(string $key): bool
     {
-        return $this->store()->get($key, $default);
+        return $this->store()->has($key);
     }
 
     public function set(string $key, mixed $value, ?int $ttl = null): bool

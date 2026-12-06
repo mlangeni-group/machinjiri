@@ -121,7 +121,7 @@ class SessionGuard implements Guard
             return true;
         }
         
-        return true;
+        return false;
     }
 
     public function setUser(Authenticatable $user): void

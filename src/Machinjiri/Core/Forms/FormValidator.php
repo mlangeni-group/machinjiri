@@ -87,8 +87,10 @@ class FormValidator
             $rule = $ruleDef['rule'];
             $params = $ruleDef['params'];
 
-            // Handle callable rules
-            if (is_callable($rule)) {
+            $method = is_string($rule) ? "validate" . ucfirst($rule) : null;
+
+            // Built-in rule names may also be callable PHP functions (e.g. min, max, file).
+            if (is_callable($rule) && ($method === null || !method_exists($this, $method))) {
               $result = $rule($value, ...$params);
               if ($result !== true) {
                 $this->addError($field, 'custom', $result);
@@ -97,8 +99,7 @@ class FormValidator
             }
 
             // Handle built-in rules
-            $method = "validate" . ucfirst($rule);
-            if (!method_exists($this, $method)) {
+            if ($method === null || !method_exists($this, $method)) {
               throw new MachinjiriException("Unknown validation rule '{$rule}' for field '{$field}'");
             }
             if (!$this->$method($value, ...$params)) {
@@ -197,7 +198,11 @@ class FormValidator
         if (is_numeric($value)) {
           return $value >= $min;
         }
-        if (is_string($value) || is_array($value)) {
+        if (is_string($value)) {
+          $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+          return $length >= $min;
+        }
+        if (is_array($value)) {
           return count($value) >= $min;
         }
         return false;
@@ -208,7 +213,11 @@ class FormValidator
         if (is_numeric($value)) {
           return $value <= $max;
         }
-        if (is_string($value) || is_array($value)) {
+        if (is_string($value)) {
+          $length = function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+          return $length <= $max;
+        }
+        if (is_array($value)) {
           return count($value) <= $max;
         }
         return false;
