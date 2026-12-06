@@ -1,5 +1,7 @@
 <?php
 
+use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
+use Mlangeni\Machinjiri\Core\Frontend\FrontendBridge;
 use Mlangeni\Machinjiri\Core\Views\{View, Services\AssetManager};
 
 if (!function_exists('view')) {

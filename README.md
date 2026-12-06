@@ -171,7 +171,6 @@ Router::group(['prefix' => '/api'], function () {
 Router::fallback($handler);
 Router::resource('posts', PostsController::class);
 ```
-
 ## Everyday commands
 
 Run these from the application directory:
