@@ -34,12 +34,26 @@ abstract class FormRequest
         ?CSRFToken $csrfToken = null,
         ?FileSystemManager $fileSystem = null
     ) {
-        $app = Container::getInstance();
-        $this->httpRequest = $httpRequest ?? $app->resolve(HttpRequest::class);
-        $this->httpResponse = $httpResponse ?? $app->resolve(HttpResponse::class);
-        $this->session = $session ?? $app->resolve(Session::class);
-        $this->csrfToken = $csrfToken ?? $app->resolve(CSRFToken::class);
-        $this->fileSystem = $fileSystem ?? $app->resolve(FileSystemManager::class);
+        if (
+            $httpRequest === null
+            || $httpResponse === null
+            || $session === null
+            || $csrfToken === null
+            || $fileSystem === null
+        ) {
+            $app = Container::getInstance();
+            $httpRequest ??= $app->resolve(HttpRequest::class);
+            $httpResponse ??= $app->resolve(HttpResponse::class);
+            $session ??= $app->resolve(Session::class);
+            $csrfToken ??= $app->resolve(CSRFToken::class);
+            $fileSystem ??= $app->resolve(FileSystemManager::class);
+        }
+
+        $this->httpRequest = $httpRequest;
+        $this->httpResponse = $httpResponse;
+        $this->session = $session;
+        $this->csrfToken = $csrfToken;
+        $this->fileSystem = $fileSystem;
         $this->errorBag = new FormErrorBag();
         $this->validator = new FormValidatorExtended();
     }
@@ -122,8 +136,16 @@ abstract class FormRequest
                     }
 
                     $stream = fopen($file->getTmpName(), 'rb');
-                    $disk->writeStream($path, $stream, ['visibility' => 'private']);
-                    fclose($stream);
+                    if ($stream === false) {
+                        throw new MachinjiriException("Unable to read uploaded file '{$clientName}'.");
+                    }
+                    try {
+                        if (!$disk->writeStream($path, $stream, ['visibility' => 'private'])) {
+                            throw new MachinjiriException("Unable to store uploaded file '{$clientName}'.");
+                        }
+                    } finally {
+                        fclose($stream);
+                    }
 
                     // Replace file object with stored path
                     $validatedData[$field] = $path;

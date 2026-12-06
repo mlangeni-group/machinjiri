@@ -198,7 +198,7 @@ class SmsTransportTest extends TestCase
         $cache->method('get')->willReturnCallback(
             static fn (string $key, mixed $default = null): mixed => $default
         );
-        $cache->method('has')->willReturn(null);
+        $cache->method('has')->willReturn(false);
         $cache->method('set')->willReturn(true);
         $cache->method('delete')->willReturn(true);
         $cache->method('increment')->willReturn(true);

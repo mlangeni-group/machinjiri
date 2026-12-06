@@ -2,5 +2,6 @@
 /tests/*
 !/tests/Unit/
 /tests/Unit/*
+!/tests/Unit/CriticalWorkflowTest.php
 !/tests/Unit/SmsTransportTest.php
 !/tests/Unit/FileSystemTest.php
