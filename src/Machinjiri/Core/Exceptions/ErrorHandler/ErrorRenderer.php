@@ -432,18 +432,18 @@ class ErrorRenderer
         {$fontCss}
 
         :root {
-            --bg: #f5f3ff;
+            --bg: #f8f5f1;
             --panel: rgba(255, 255, 255, 0.82);
             --panel-strong: #ffffff;
-            --border: rgba(109, 91, 208, 0.14);
-            --primary: #6d5bd0;
-            --primary-strong: #4d3eb6;
-            --primary-soft: #efeaff;
-            --accent: #1f2937;
-            --text: #1f2430;
-            --muted: #5f6676;
-            --danger: #ef4444;
-            --shadow: 0 18px 40px rgba(50, 36, 94, 0.12);
+            --border: rgba(168, 77, 50, 0.14);
+            --primary: #a84d32;
+            --primary-strong: #7c3422;
+            --primary-soft: #f8e9e2;
+            --accent: #26211e;
+            --text: #26211e;
+            --muted: #6f665f;
+            --danger: #c73e37;
+            --shadow: 0 18px 40px rgba(86, 54, 41, 0.12);
             --radius: 20px;
             --mono: "Machinjiri", monospace;
             --sans: "Machinjiri", sans-serif;
@@ -451,24 +451,24 @@ class ErrorRenderer
 
         @media (prefers-color-scheme: dark) {
             :root {
-                --bg: #120f1d;
-                --panel: rgba(22, 24, 37, 0.88);
-                --panel-strong: #181b2a;
-                --border: rgba(173, 160, 255, 0.16);
-                --primary: #a78bfa;
-                --primary-strong: #8b5cf6;
-                --primary-soft: rgba(167, 139, 250, 0.12);
-                --accent: #f4f1ff;
-                --text: #edf2ff;
-                --muted: #a4acc5;
-                --danger: #f87171;
-                --shadow: 0 18px 40px rgba(10, 8, 20, 0.55);
+                --bg: #171311;
+                --panel: rgba(32, 27, 24, 0.88);
+                --panel-strong: #28211d;
+                --border: rgba(217, 138, 98, 0.16);
+                --primary: #d98a62;
+                --primary-strong: #f1b18e;
+                --primary-soft: rgba(217, 138, 98, 0.12);
+                --accent: #f5f0eb;
+                --text: #f5f0eb;
+                --muted: #bbb1a8;
+                --danger: #f07a72;
+                --shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
             }
 
             body {
                 background:
-                    radial-gradient(circle at top left, rgba(167, 139, 250, 0.18), transparent 30%),
-                    linear-gradient(180deg, #120f1d 0%, #171824 100%);
+                    radial-gradient(circle at top left, rgba(217, 138, 98, 0.16), transparent 30%),
+                    linear-gradient(180deg, #171311 0%, #201b18 100%);
             }
 
             .panel,
@@ -482,12 +482,12 @@ class ErrorRenderer
             .trace-item,
             .preformatted,
             .error-card {
-                background: rgba(18, 22, 35, 0.9);
+                background: rgba(32, 27, 24, 0.9);
             }
 
             .status-pill,
             .tab-button.active {
-                background: rgba(167, 139, 250, 0.12);
+                background: rgba(217, 138, 98, 0.12);
             }
         }
 
@@ -500,8 +500,8 @@ class ErrorRenderer
             min-height: 100vh;
             font-family: var(--sans);
             background:
-                radial-gradient(circle at top left, rgba(109, 91, 208, 0.12), transparent 30%),
-                linear-gradient(180deg, #f7f7ff 0%, #f0f3ff 100%);
+                radial-gradient(circle at top left, rgba(168, 77, 50, 0.12), transparent 30%),
+                linear-gradient(180deg, #fffaf6 0%, #f8f5f1 100%);
             color: var(--text);
         }
 
@@ -562,7 +562,7 @@ class ErrorRenderer
             font-weight: 600;
             color: var(--primary-strong);
             background: var(--primary-soft);
-            border: 1px solid rgba(109, 91, 208, 0.14);
+            border: 1px solid rgba(168, 77, 50, 0.14);
         }
 
         .layout {
@@ -623,7 +623,7 @@ class ErrorRenderer
         .subheading code {
             font-family: var(--mono);
             font-size: 0.9em;
-            background: rgba(109, 91, 208, 0.08);
+            background: rgba(168, 77, 50, 0.08);
             border-radius: 8px;
             padding: 2px 8px;
             color: var(--primary-strong);
@@ -637,9 +637,9 @@ class ErrorRenderer
             margin-top: 24px;
             padding: 12px 14px;
             border-radius: 12px;
-            background: rgba(109, 91, 208, 0.06);
+            background: rgba(168, 77, 50, 0.06);
             color: var(--text);
-            border: 1px solid rgba(109, 91, 208, 0.1);
+            border: 1px solid rgba(168, 77, 50, 0.1);
             font-size: 0.86rem;
         }
 
@@ -756,7 +756,7 @@ class ErrorRenderer
         .tab-button.active {
             color: var(--primary-strong);
             background: var(--primary-soft);
-            border-color: rgba(109, 91, 208, 0.12);
+            border-color: rgba(168, 77, 50, 0.12);
         }
 
         .tab-content {
@@ -773,8 +773,8 @@ class ErrorRenderer
         }
 
         .trace-item {
-            background: rgba(109, 91, 208, 0.03);
-            border: 1px solid rgba(109, 91, 208, 0.08);
+            background: rgba(168, 77, 50, 0.03);
+            border: 1px solid rgba(168, 77, 50, 0.08);
             border-left: 4px solid var(--primary);
             border-radius: 12px;
             padding: 12px 14px;
@@ -828,7 +828,7 @@ class ErrorRenderer
 
         .info-item {
             padding-bottom: 12px;
-            border-bottom: 1px solid rgba(109, 91, 208, 0.1);
+            border-bottom: 1px solid rgba(168, 77, 50, 0.1);
         }
 
         .info-item:last-child {
@@ -1122,36 +1122,36 @@ HTML;
         {$fontCss}
 
         :root {
-            --bg: #f4f3ff;
+            --bg: #f8f5f1;
             --panel: rgba(255, 255, 255, 0.85);
             --panel-strong: #ffffff;
-            --primary: #6d5bd0;
-            --primary-strong: #4d3eb6;
-            --text: #1f2937;
-            --muted: #5f6676;
-            --border: rgba(109, 91, 208, 0.14);
-            --shadow: 0 22px 50px rgba(44, 34, 87, 0.14);
+            --primary: #a84d32;
+            --primary-strong: #7c3422;
+            --text: #26211e;
+            --muted: #6f665f;
+            --border: rgba(168, 77, 50, 0.14);
+            --shadow: 0 22px 50px rgba(86, 54, 41, 0.12);
             --radius: 22px;
             --font: "Machinjiri", sans-serif;
         }
 
         @media (prefers-color-scheme: dark) {
             :root {
-                --bg: #120f1d !important;
-                --panel: rgba(22, 24, 37, 0.88);
-                --panel-strong: #181b2a;
-                --primary: #a78bfa;
-                --primary-strong: #8b5cf6;
-                --text: #edf2ff;
-                --muted: #a4acc5;
-                --border: rgba(173, 160, 255, 0.16);
-                --shadow: 0 22px 50px rgba(10, 8, 20, 0.55);
+                --bg: #171311 !important;
+                --panel: rgba(32, 27, 24, 0.88);
+                --panel-strong: #28211d;
+                --primary: #d98a62;
+                --primary-strong: #f1b18e;
+                --text: #f5f0eb;
+                --muted: #bbb1a8;
+                --border: rgba(217, 138, 98, 0.16);
+                --shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
             }
 
             body {
                 background:
-                    radial-gradient(circle at top left, rgba(167, 139, 250, 0.18), transparent 28%),
-                    linear-gradient(180deg, #120f1d 0%, #171824 100%);
+                    radial-gradient(circle at top left, rgba(217, 138, 98, 0.16), transparent 28%),
+                    linear-gradient(180deg, #171311 0%, #201b18 100%);
             }
 
             .error-card,
@@ -1171,8 +1171,8 @@ HTML;
             display: grid;
             place-items: center;
             background:
-                radial-gradient(circle at top left, rgba(109, 91, 208, 0.18), transparent 28%),
-                linear-gradient(180deg, #f6f5ff 0%, #eef1ff 100%);
+                radial-gradient(circle at top left, rgba(168, 77, 50, 0.12), transparent 28%),
+                linear-gradient(180deg, #fffaf6 0%, #f8f5f1 100%);
             font-family: var(--font);
             color: var(--text);
             padding: 24px;
@@ -1205,8 +1205,8 @@ HTML;
         }
 
         .app-tag {
-            background: rgba(109, 91, 208, 0.08);
-            border: 1px solid rgba(109, 91, 208, 0.12);
+            background: rgba(168, 77, 50, 0.08);
+            border: 1px solid rgba(168, 77, 50, 0.12);
             color: var(--primary-strong);
             border-radius: 999px;
             padding: 7px 12px;
@@ -1255,13 +1255,13 @@ HTML;
         .btn-primary {
             background: linear-gradient(135deg, var(--primary), var(--primary-strong));
             color: #fff;
-            box-shadow: 0 12px 24px rgba(109, 91, 208, 0.2);
+            box-shadow: 0 12px 24px rgba(168, 77, 50, 0.2);
         }
 
         .btn-secondary {
             color: var(--primary-strong);
-            background: rgba(109, 91, 208, 0.08);
-            border: 1px solid rgba(109, 91, 208, 0.12);
+            background: rgba(168, 77, 50, 0.08);
+            border: 1px solid rgba(168, 77, 50, 0.12);
         }
 
         .meta {

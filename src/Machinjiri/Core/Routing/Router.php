@@ -680,17 +680,17 @@ class Router
 
         :root {
             color-scheme: light;
-            --bg: #f5f3ff;
+            --bg: #f8f5f1;
             --panel: rgba(255, 255, 255, 0.82);
             --panel-strong: #ffffff;
-            --border: rgba(109, 91, 208, 0.14);
-            --primary: #6d5bd0;
-            --primary-strong: #4d3eb6;
-            --primary-soft: #efeaff;
-            --text: #1f2430;
-            --muted: #5f6676;
-            --danger: #ef4444;
-            --shadow: 0 22px 50px rgba(44, 34, 87, 0.14);
+            --border: rgba(168, 77, 50, 0.14);
+            --primary: #a84d32;
+            --primary-strong: #7c3422;
+            --primary-soft: #f8e9e2;
+            --text: #26211e;
+            --muted: #6f665f;
+            --danger: #c73e37;
+            --shadow: 0 22px 50px rgba(86, 54, 41, 0.12);
             --radius: 22px;
             --mono: "Machinjiri", monospace;
             --sans: "Machinjiri", sans-serif;
@@ -699,17 +699,17 @@ class Router
         @media (prefers-color-scheme: dark) {
             :root {
                 color-scheme: dark;
-                --bg: #120f1d;
-                --panel: rgba(22, 24, 37, 0.9);
-                --panel-strong: #181b2a;
-                --border: rgba(173, 160, 255, 0.16);
-                --primary: #a78bfa;
-                --primary-strong: #c4b5fd;
-                --primary-soft: rgba(167, 139, 250, 0.12);
-                --text: #edf2ff;
-                --muted: #a4acc5;
-                --danger: #f87171;
-                --shadow: 0 22px 50px rgba(10, 8, 20, 0.55);
+                --bg: #171311;
+                --panel: rgba(32, 27, 24, 0.9);
+                --panel-strong: #28211d;
+                --border: rgba(217, 138, 98, 0.16);
+                --primary: #d98a62;
+                --primary-strong: #f1b18e;
+                --primary-soft: rgba(217, 138, 98, 0.12);
+                --text: #f5f0eb;
+                --muted: #bbb1a8;
+                --danger: #f07a72;
+                --shadow: 0 22px 50px rgba(0, 0, 0, 0.38);
             }
         }
 
@@ -727,8 +727,8 @@ class Router
             margin: 0;
             padding: 24px;
             background:
-                radial-gradient(circle at top left, rgba(109, 91, 208, 0.14), transparent 32%),
-                linear-gradient(180deg, #f7f7ff 0%, var(--bg) 100%);
+                radial-gradient(circle at top left, rgba(168, 77, 50, 0.12), transparent 32%),
+                linear-gradient(180deg, #fffaf6 0%, var(--bg) 100%);
             color: var(--text);
             font-family: var(--sans);
         }
@@ -736,8 +736,8 @@ class Router
         @media (prefers-color-scheme: dark) {
             body {
                 background:
-                    radial-gradient(circle at top left, rgba(167, 139, 250, 0.18), transparent 32%),
-                    linear-gradient(180deg, #120f1d 0%, #171824 100%);
+                    radial-gradient(circle at top left, rgba(217, 138, 98, 0.16), transparent 32%),
+                    linear-gradient(180deg, #171311 0%, #201b18 100%);
             }
         }
 
