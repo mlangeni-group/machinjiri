@@ -11,11 +11,15 @@ class ViewConfig
     public static array $composers = [];
     public static array $namespaces = [];
     public static array $stacks = [];
+    public static array $translations = [];
+    public static string $locale = 'en';
 
     public static ?string $basePath = null;
     public static ?string $cachePath = null;
     public static ?string $assetsPath = null;
     public static ?string $assetsUrl = null;
+    public static ?string $assetManifestPath = null;
+    public static ?string $cspNonce = null;
 
     // ---------------------------------------------------------------------
     // Shared data & composers

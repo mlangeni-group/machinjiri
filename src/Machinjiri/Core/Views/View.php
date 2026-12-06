@@ -3,6 +3,7 @@
 namespace Mlangeni\Machinjiri\Core\Views;
 
 use Mlangeni\Machinjiri\Core\Exceptions\ViewEngineException;
+use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Views\Config\ViewConfig;
 use Mlangeni\Machinjiri\Core\Views\Services\AssetManager;
 use Mlangeni\Machinjiri\Core\Views\Services\ViewCompiler;
@@ -26,6 +27,7 @@ class View
 
     protected string $view;
     protected array $data;
+    protected array $localData;
     protected ?string $layout = null;
     protected array $sections = [];
     protected array $parentSections = [];
@@ -34,6 +36,9 @@ class View
     protected int $includeDepth = 0;
     protected array $openStacks = [];
     protected array $openOutputBuffers = [];
+    protected array $stacks = [];
+    protected ViewContext $context;
+    protected array $componentStack = [];
 
     // =====================================================================
     // Static API
@@ -41,12 +46,102 @@ class View
 
     public static function share(array|string $key, mixed $value = null): void
     {
-        ViewConfig::share($key, $value);
+        if (empty(self::$instanceStack)) {
+            ViewConfig::share($key, $value);
+            return;
+        }
+
+        $instance = end(self::$instanceStack);
+        $instance->context->share($key, $value);
+        $instance->data = array_merge(
+            $instance->data,
+            is_array($key) ? $key : [$key => $value]
+        );
     }
 
     public static function composer(string $view, callable $callback): void
     {
-        ViewConfig::composer($view, $callback);
+        if (empty(self::$instanceStack)) {
+            ViewConfig::composer($view, $callback);
+            return;
+        }
+
+        end(self::$instanceStack)->context->composer($view, $callback);
+    }
+
+    public static function directive(string $name, callable $compiler): void
+    {
+        ViewCompiler::registerGlobalDirective($name, $compiler);
+    }
+
+    public static function setLocale(string $locale): void
+    {
+        if (empty(self::$instanceStack)) {
+            ViewConfig::$locale = $locale;
+            return;
+        }
+
+        end(self::$instanceStack)->context->setLocale($locale);
+    }
+
+    public static function setTranslations(array $translations): void
+    {
+        if (empty(self::$instanceStack)) {
+            ViewConfig::$translations = $translations;
+            return;
+        }
+
+        end(self::$instanceStack)->context->setTranslations($translations);
+    }
+
+    public static function translate(string $key, array $replace = []): string
+    {
+        if (!empty(self::$instanceStack)) {
+            return end(self::$instanceStack)->context->translate($key, $replace);
+        }
+
+        return (new ViewContext([], ViewConfig::$locale, ViewConfig::$translations))
+            ->translate($key, $replace);
+    }
+
+    public static function translateChoice(
+        string $key,
+        int|float $count,
+        array $replace = []
+    ): string {
+        if (!empty(self::$instanceStack)) {
+            return end(self::$instanceStack)->context->translateChoice($key, $count, $replace);
+        }
+
+        return (new ViewContext([], ViewConfig::$locale, ViewConfig::$translations))
+            ->translateChoice($key, $count, $replace);
+    }
+
+    public static function json(mixed $value, int $flags = 0): string
+    {
+        return json_encode(
+            $value,
+            $flags
+                | JSON_HEX_TAG
+                | JSON_HEX_AMP
+                | JSON_HEX_APOS
+                | JSON_HEX_QUOT
+                | JSON_THROW_ON_ERROR
+                | JSON_INVALID_UTF8_SUBSTITUTE
+        );
+    }
+
+    public static function escape(mixed $value): string
+    {
+        if ($value instanceof HtmlString) {
+            return $value->toHtml();
+        }
+
+        return htmlspecialchars(
+            (string) $value,
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
     }
 
     public static function addNamespace(string $namespace, string $path): void
@@ -64,6 +159,44 @@ class View
         self::getAssetManager()->setAssetsUrl($url);
     }
 
+    public static function setAssetManifest(string $path): void
+    {
+        self::getAssetManager()->setManifestPath($path);
+    }
+
+    public static function setCspNonce(?string $nonce): void
+    {
+        if (empty(self::$instanceStack)) {
+            ViewConfig::$cspNonce = $nonce;
+            return;
+        }
+
+        end(self::$instanceStack)->context->setCspNonce($nonce);
+    }
+
+    public static function currentCspNonce(): ?string
+    {
+        if (!empty(self::$instanceStack)) {
+            return end(self::$instanceStack)->context->cspNonce();
+        }
+
+        return ViewConfig::$cspNonce;
+    }
+
+    public static function currentLocale(): string
+    {
+        if (!empty(self::$instanceStack)) {
+            return end(self::$instanceStack)->context->locale();
+        }
+
+        return ViewConfig::$locale;
+    }
+
+    public static function assetEntry(string $entry): string
+    {
+        return self::getAssetManager()->entry($entry);
+    }
+
     public static function asset(string $path): string
     {
         return self::getAssetManager()->asset($path);
@@ -79,9 +212,13 @@ class View
         return self::getAssetManager()->script($path, $attributes);
     }
 
-    public static function make(string $view, array $data = []): self
+    public static function make(string $view, array $data = [], ?ViewContext $context = null): self
     {
-        return new self($view, $data);
+        if ($context === null && !empty(self::$instanceStack)) {
+            $context = end(self::$instanceStack)->context;
+        }
+
+        return new self($view, $data, $context);
     }
 
     // ---- Section / layout directives -----------------------------------
@@ -96,9 +233,9 @@ class View
         self::getCurrentInstance()->endSectionInternal();
     }
 
-    public static function yield(string $name): void
+    public static function yield(string $name, mixed $default = ''): void
     {
-        self::getCurrentInstance()->yieldInternal($name);
+        self::getCurrentInstance()->yieldInternal($name, $default);
     }
 
     public static function extend(string $layout): void
@@ -153,6 +290,35 @@ class View
         self::getCurrentInstance()->stackInternal($name);
     }
 
+    public static function startComponent(string $view, array $data = []): void
+    {
+        self::getCurrentInstance()->startComponentInternal($view, $data);
+    }
+
+    public static function endComponent(): void
+    {
+        self::getCurrentInstance()->endComponentInternal();
+    }
+
+    public static function startSlot(string $name): void
+    {
+        self::getCurrentInstance()->startSlotInternal($name);
+    }
+
+    public static function endSlot(): void
+    {
+        self::getCurrentInstance()->endSlotInternal();
+    }
+
+    public static function rememberFragment(
+        string $key,
+        int $ttl,
+        callable $render,
+        array $varyBy
+    ): HtmlString {
+        return self::getCurrentInstance()->rememberFragmentInternal($key, $ttl, $render, $varyBy);
+    }
+
     // ---- Cache management ----------------------------------------------
 
     public static function clearCache(): int
@@ -169,10 +335,21 @@ class View
     // Instance
     // =====================================================================
 
-    public function __construct(string $view, array $data = [])
+    public function __construct(string $view, array $data = [], ?ViewContext $context = null)
     {
         $this->view = $view;
-        $this->data = array_merge(ViewConfig::$shared, $data);
+        $this->localData = $data;
+        $this->context = $context ?? new ViewContext(
+            [],
+            ViewConfig::$locale,
+            ViewConfig::$translations,
+            ViewConfig::$cspNonce
+        );
+        $this->data = array_merge(
+            ViewConfig::$shared,
+            $this->context->sharedData(),
+            $this->localData
+        );
     }
 
     public function render(): string
@@ -181,16 +358,13 @@ class View
             throw new ViewEngineException("Max render depth exceeded for view: {$this->view}");
         }
         if ($this->renderDepth === 0) {
-            ViewConfig::flushStacks();
+            $this->prepareRender();
         }
         $this->renderDepth++;
 
         self::$instanceStack[] = $this;
         try {
-            // Run view composer if registered.
-            if (isset(ViewConfig::$composers[$this->view])) {
-                (ViewConfig::$composers[$this->view])($this);
-            }
+            $this->runComposers($this);
 
             // Capture main view content.
             $content = $this->getRenderer()->compileAndInclude(
@@ -207,10 +381,12 @@ class View
 
                 // Merge fresh shared data (in case share() ran mid-render).
                 $layoutData = array_merge(ViewConfig::$shared, $this->data);
+                $layoutView = new self($this->layout, $layoutData, $this->context);
+                $layoutView->runComposers($layoutView);
                 $content = $this->getRenderer()->compileAndInclude(
                     $this->layout,
                     'layout',
-                    $layoutData
+                    $layoutView->data
                 );
             }
 
@@ -225,10 +401,103 @@ class View
         }
     }
 
+    public function renderTo(callable $write, int $chunkSize = 8192): void
+    {
+        if ($chunkSize < 1) {
+            throw new \InvalidArgumentException('Render chunk size must be greater than zero');
+        }
+        if ($this->renderDepth >= self::MAX_RENDER_DEPTH) {
+            throw new ViewEngineException("Max render depth exceeded for view: {$this->view}");
+        }
+
+        if (!$this->getRenderer()->canStream($this->view)) {
+            $output = $this->render();
+            for ($offset = 0, $length = strlen($output); $offset < $length; $offset += $chunkSize) {
+                $write(substr($output, $offset, $chunkSize));
+            }
+            return;
+        }
+
+        if ($this->renderDepth === 0) {
+            $this->prepareRender();
+        }
+        $this->renderDepth++;
+        self::$instanceStack[] = $this;
+
+        try {
+            $this->runComposers($this);
+            $this->getRenderer()->streamAndInclude(
+                $this->view,
+                'view',
+                $this->data,
+                $write,
+                $chunkSize
+            );
+        } finally {
+            while (!empty($this->openOutputBuffers)) {
+                $this->closeDanglingOutputBuffer();
+            }
+            array_pop(self::$instanceStack);
+            $this->renderDepth--;
+        }
+    }
+
+    protected function prepareRender(): void
+    {
+        $this->data = array_merge(
+            ViewConfig::$shared,
+            $this->context->sharedData(),
+            $this->localData
+        );
+        $this->sections = [];
+        $this->parentSections = [];
+        $this->sectionStack = [];
+        $this->openStacks = [];
+        $this->openOutputBuffers = [];
+        $this->stacks = [];
+        $this->componentStack = [];
+        $this->layout = null;
+    }
+
     public function with(string $key, mixed $value): self
     {
+        $this->localData[$key] = $value;
         $this->data[$key] = $value;
         return $this;
+    }
+
+    public function withContext(ViewContext $context): self
+    {
+        $this->context = $context;
+        $this->data = array_merge(
+            ViewConfig::$shared,
+            $context->sharedData(),
+            $this->localData
+        );
+        return $this;
+    }
+
+    protected function runComposers(self $view): void
+    {
+        foreach (ViewConfig::$composers as $pattern => $composer) {
+            if ($pattern === $view->view || $this->matchesViewPattern($pattern, $view->view)) {
+                $composer($view);
+            }
+        }
+
+        foreach ($view->context->composersFor($view->view) as $composer) {
+            $composer($view);
+        }
+    }
+
+    protected function matchesViewPattern(string $pattern, string $view): bool
+    {
+        if (!str_contains($pattern, '*')) {
+            return false;
+        }
+
+        $regex = '/^' . str_replace('\\*', '.*', preg_quote($pattern, '/')) . '$/D';
+        return preg_match($regex, $view) === 1;
     }
 
     public function display(): void
@@ -273,7 +542,11 @@ class View
 
         $this->sectionStack[] = $name;
         ob_start();
-        $this->openOutputBuffers[] = ['kind' => 'section', 'name' => $name];
+        $this->openOutputBuffers[] = [
+            'kind' => 'section',
+            'name' => $name,
+            'level' => ob_get_level(),
+        ];
     }
 
     protected function endSectionInternal(): void
@@ -287,18 +560,15 @@ class View
         ) {
             throw new ViewEngineException('Unbalanced section/stack directives');
         }
+        $buffer = array_pop($this->openOutputBuffers);
         $name = array_pop($this->sectionStack);
-        $content = '';
-        if (ob_get_level() > 0) {
-            $content = (string) ob_get_clean();
-        }
+        $content = $this->captureOutputBuffer($buffer['level']);
         $this->sections[$name] = $content;
-        array_pop($this->openOutputBuffers);
     }
 
-    protected function yieldInternal(string $name): void
+    protected function yieldInternal(string $name, mixed $default = ''): void
     {
-        print $this->sections[$name] ?? '';
+        print $this->sections[$name] ?? $default;
     }
 
     protected function extendInternal(string $layout): void
@@ -328,13 +598,20 @@ class View
         $this->includeDepth++;
 
         // Fresh shared data + parent data + explicit overrides.
-        $merged = array_merge(ViewConfig::$shared, $this->data, $data);
+        $merged = array_merge(
+            ViewConfig::$shared,
+            $this->context->sharedData(),
+            $this->data,
+            $data
+        );
 
         // Fragments must not open sections that the parent doesn't close.
         $stackBefore = $this->sectionStack;
 
         try {
-            echo $this->getRenderer()->compileAndInclude($view, 'fragment', $merged);
+            $fragment = new self($view, $merged, $this->context);
+            $this->runComposers($fragment);
+            echo $this->getRenderer()->compileAndInclude($view, 'fragment', $fragment->data);
         } finally {
             // If a fragment left sections open, close them and warn.
             if (count($this->sectionStack) > count($stackBefore)) {
@@ -363,10 +640,10 @@ class View
 
     protected function pushInternal(string $name): void
     {
-        ViewConfig::ensureStack($name);
+        $this->ensureStack($name);
         $this->openStacks[] = ['name' => $name, 'mode' => 'push'];
         ob_start();
-        $this->openOutputBuffers[] = ['kind' => 'push', 'name' => $name];
+        $this->openOutputBuffers[] = ['kind' => 'push', 'name' => $name, 'level' => ob_get_level()];
     }
 
     protected function endPushInternal(): void
@@ -374,21 +651,23 @@ class View
         if (empty($this->openStacks)) {
             return;
         }
-        $op = array_pop($this->openStacks);
-        if (empty($this->openOutputBuffers) || $this->openOutputBuffers[count($this->openOutputBuffers) - 1]['kind'] !== 'push') {
+        if (empty($this->openOutputBuffers)
+            || end($this->openOutputBuffers)['kind'] !== 'push'
+        ) {
             throw new ViewEngineException('Unbalanced @push/@endpush directives');
         }
-        array_pop($this->openOutputBuffers);
-        $content = ob_get_level() > 0 ? (string) ob_get_clean() : '';
-        ViewConfig::$stacks[$op['name']]['push'][] = $content;
+        $buffer = array_pop($this->openOutputBuffers);
+        $op = array_pop($this->openStacks);
+        $content = $this->captureOutputBuffer($buffer['level']);
+        $this->stacks[$op['name']]['push'][] = $content;
     }
 
     protected function prependInternal(string $name): void
     {
-        ViewConfig::ensureStack($name);
+        $this->ensureStack($name);
         $this->openStacks[] = ['name' => $name, 'mode' => 'prepend'];
         ob_start();
-        $this->openOutputBuffers[] = ['kind' => 'prepend', 'name' => $name];
+        $this->openOutputBuffers[] = ['kind' => 'prepend', 'name' => $name, 'level' => ob_get_level()];
     }
 
     protected function endPrependInternal(): void
@@ -396,21 +675,194 @@ class View
         if (empty($this->openStacks)) {
             return;
         }
-        $op = array_pop($this->openStacks);
-        if (empty($this->openOutputBuffers) || $this->openOutputBuffers[count($this->openOutputBuffers) - 1]['kind'] !== 'prepend') {
+        if (empty($this->openOutputBuffers)
+            || end($this->openOutputBuffers)['kind'] !== 'prepend'
+        ) {
             throw new ViewEngineException('Unbalanced @prepend/@endprepend directives');
         }
-        array_pop($this->openOutputBuffers);
-        $content = ob_get_level() > 0 ? (string) ob_get_clean() : '';
-        array_unshift(ViewConfig::$stacks[$op['name']]['prepend'], $content);
+        $buffer = array_pop($this->openOutputBuffers);
+        $op = array_pop($this->openStacks);
+        $content = $this->captureOutputBuffer($buffer['level']);
+        array_unshift($this->stacks[$op['name']]['prepend'], $content);
     }
 
     protected function stackInternal(string $name): void
     {
-        ViewConfig::ensureStack($name);
-        $stack = ViewConfig::$stacks[$name];
+        $this->ensureStack($name);
+        $stack = $this->stacks[$name];
         echo implode('', $stack['prepend']);
         echo implode('', $stack['push']);
+    }
+
+    protected function ensureStack(string $name): void
+    {
+        if (!isset($this->stacks[$name])) {
+            $this->stacks[$name] = ['push' => [], 'prepend' => []];
+        }
+    }
+
+    protected function rememberFragmentInternal(
+        string $key,
+        int $ttl,
+        callable $render,
+        array $varyBy
+    ): HtmlString {
+        if ($key === '' || $ttl < 0) {
+            throw new \InvalidArgumentException('Fragment cache requires a key and a non-negative TTL');
+        }
+
+        try {
+            $vary = json_encode($varyBy, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        } catch (\JsonException $exception) {
+            throw new ViewEngineException(
+                'Fragment cache variation data must be JSON serializable',
+                previous: $exception
+            );
+        }
+
+        $cacheDirectory = rtrim(ViewConfig::getCachePath(), '/\\')
+            . DIRECTORY_SEPARATOR
+            . 'fragments'
+            . DIRECTORY_SEPARATOR;
+        if (!is_dir($cacheDirectory)
+            && !mkdir($cacheDirectory, 0755, true)
+            && !is_dir($cacheDirectory)
+        ) {
+            throw new MachinjiriException("Unable to create fragment cache directory: {$cacheDirectory}");
+        }
+
+        $cacheKey = hash(
+            'sha256',
+            $key . "\0" . self::currentLocale() . "\0"
+                . (self::currentCspNonce() ?? '') . "\0" . $vary
+        );
+        $cacheFile = $cacheDirectory . $cacheKey . '.html';
+        clearstatcache(true, $cacheFile);
+
+        if ($ttl > 0 && is_file($cacheFile)) {
+            $modified = filemtime($cacheFile);
+            if ($modified !== false && $modified + $ttl >= time()) {
+                $cached = file_get_contents($cacheFile);
+                if ($cached === false) {
+                    throw new MachinjiriException("Unable to read fragment cache: {$cacheFile}");
+                }
+                return new HtmlString($cached);
+            }
+        }
+
+        $content = $render();
+        if (!is_string($content)) {
+            throw new ViewEngineException('Fragment cache callback must return a string');
+        }
+        if ($ttl === 0) {
+            return new HtmlString($content);
+        }
+
+        $temporary = $cacheFile . '.' . bin2hex(random_bytes(8)) . '.tmp';
+        if (file_put_contents($temporary, $content, LOCK_EX) === false) {
+            @unlink($temporary);
+            throw new MachinjiriException("Unable to write fragment cache: {$temporary}");
+        }
+        if (!@rename($temporary, $cacheFile)) {
+            @unlink($temporary);
+            throw new MachinjiriException("Unable to publish fragment cache: {$cacheFile}");
+        }
+        @chmod($cacheFile, 0644);
+
+        return new HtmlString($content);
+    }
+
+    protected function startComponentInternal(string $view, array $data): void
+    {
+        $this->componentStack[] = [
+            'view' => trim($view, '\'"'),
+            'data' => $data,
+            'slots' => [],
+            'default' => '',
+            'currentSlot' => null,
+        ];
+        ob_start();
+        $this->openOutputBuffers[] = [
+            'kind' => 'component-default',
+            'name' => 'default',
+            'level' => ob_get_level(),
+        ];
+    }
+
+    protected function endComponentInternal(): void
+    {
+        if (empty($this->componentStack)) {
+            throw new ViewEngineException('@endcomponent used without @component');
+        }
+        if (empty($this->openOutputBuffers)
+            || end($this->openOutputBuffers)['kind'] !== 'component-default'
+        ) {
+            throw new ViewEngineException('Unbalanced component/slot directives');
+        }
+
+        $buffer = array_pop($this->openOutputBuffers);
+        $component = array_pop($this->componentStack);
+        $body = $this->captureOutputBuffer($buffer['level']);
+        $component['default'] .= $body;
+        $component['slots']['default'] = $component['default'];
+
+        $data = array_merge($component['data'], [
+            'slot' => new HtmlString($component['default']),
+            'slots' => array_map(
+                static fn (string $content): HtmlString => new HtmlString($content),
+                $component['slots']
+            ),
+        ]);
+        $this->includeInternal($component['view'], $data);
+    }
+
+    protected function startSlotInternal(string $name): void
+    {
+        if (empty($this->componentStack)) {
+            throw new ViewEngineException('@slot must be used inside a component');
+        }
+        if (empty($this->openOutputBuffers)
+            || end($this->openOutputBuffers)['kind'] !== 'component-default'
+        ) {
+            throw new ViewEngineException('Component slots cannot be nested');
+        }
+
+        $buffer = array_pop($this->openOutputBuffers);
+        $componentIndex = array_key_last($this->componentStack);
+        $body = $this->captureOutputBuffer($buffer['level']);
+        $this->componentStack[$componentIndex]['default'] .= $body;
+        $this->componentStack[$componentIndex]['currentSlot'] = $name;
+
+        ob_start();
+        $this->openOutputBuffers[] = [
+            'kind' => 'component-slot',
+            'name' => $name,
+            'level' => ob_get_level(),
+        ];
+    }
+
+    protected function endSlotInternal(): void
+    {
+        if (empty($this->componentStack)
+            || empty($this->openOutputBuffers)
+            || end($this->openOutputBuffers)['kind'] !== 'component-slot'
+        ) {
+            throw new ViewEngineException('@endslot used without @slot');
+        }
+
+        $buffer = array_pop($this->openOutputBuffers);
+        $componentIndex = array_key_last($this->componentStack);
+        $name = $buffer['name'];
+        $content = $this->captureOutputBuffer($buffer['level']);
+        $this->componentStack[$componentIndex]['slots'][$name] = $content;
+        $this->componentStack[$componentIndex]['currentSlot'] = null;
+
+        ob_start();
+        $this->openOutputBuffers[] = [
+            'kind' => 'component-default',
+            'name' => 'default',
+            'level' => ob_get_level(),
+        ];
     }
 
     protected function closeDanglingOutputBuffer(): void
@@ -422,12 +874,32 @@ class View
         $buffer = array_pop($this->openOutputBuffers);
         if ($buffer['kind'] === 'section') {
             array_pop($this->sectionStack);
-        } else {
+        } elseif ($buffer['kind'] === 'push' || $buffer['kind'] === 'prepend') {
             array_pop($this->openStacks);
+        } elseif ($buffer['kind'] === 'component-default') {
+            array_pop($this->componentStack);
         }
-        if (ob_get_level() > 0) {
+        $level = $buffer['level'] ?? PHP_INT_MAX;
+        while (ob_get_level() >= $level) {
             ob_end_clean();
         }
+    }
+
+    protected function captureOutputBuffer(int $level): string
+    {
+        if (ob_get_level() < $level) {
+            return '';
+        }
+
+        while (ob_get_level() > $level) {
+            $nested = ob_get_clean();
+            if ($nested === false) {
+                return '';
+            }
+            echo $nested;
+        }
+
+        return (string) ob_get_clean();
     }
 
     // =====================================================================
@@ -466,11 +938,7 @@ class View
      */
     public static function viewExists(string $view, string $type = 'view'): bool
     {
-        try {
-            return self::getRenderer()->resolveViewPath($view, $type) !== null;
-        } catch (\Throwable) {
-            return false;
-        }
+        return self::getRenderer()->resolveViewPath($view, $type) !== null;
     }
 
     // ---------------------------------------------------------------------
