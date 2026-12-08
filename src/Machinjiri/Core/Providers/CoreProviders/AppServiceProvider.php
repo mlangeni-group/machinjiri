@@ -21,6 +21,9 @@ use Mlangeni\Machinjiri\Core\Authentication\ThirdParty\ThirdPartyAuth;
 use Mlangeni\Machinjiri\Core\Components\LDAP\{Manager as LDAPManager, Connection as LDAPConnection, EntryManager};
 use Mlangeni\Machinjiri\Core\Components\Network\Tools\{Manager, Scanner, Monitor, NetworkConfig};
 use Mlangeni\Machinjiri\Core\Components\Webhooks\{WebhookSubscriptionManager, WebhookManager};
+use Mlangeni\Machinjiri\Core\Date\Locale\Loader\JsonLoader;
+use Mlangeni\Machinjiri\Core\Date\Locale\Loader\PhpArrayLoader;
+use Mlangeni\Machinjiri\Core\Date\Locale\Translator;
 use Mlangeni\Machinjiri\Core\Debug\Debugger;
 use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\FileSystem\Adapters\{LocalAdapter, FtpAdapter};
@@ -32,9 +35,9 @@ use Mlangeni\Machinjiri\Core\Routing\RoutingConfig;
 use Mlangeni\Machinjiri\Core\Security\Encryption\Bangwe;
 use Mlangeni\Machinjiri\Core\Security\Hashing\Hasher;
 use Mlangeni\Machinjiri\Core\Security\Tokens\{CSRFToken, CookieOptions};
+use Mlangeni\Machinjiri\Core\Transport\Chat\ChatManager;
 use Mlangeni\Machinjiri\Core\Transport\Mail\MailManager;
 use Mlangeni\Machinjiri\Core\Transport\Mail\MailTemplateRenderer;
-use Mlangeni\Machinjiri\Core\Transport\Chat\ChatManager;
 use Mlangeni\Machinjiri\Core\Transport\SMS\SMSManager;
 use Mlangeni\Machinjiri\Core\Transport\USSD\USSDManager;
 
@@ -348,7 +351,23 @@ class AppServiceProvider extends ServiceProvider
             'ldap.manager'                  => LDAPManager::class,
             'ldap.connection'               => LDAPConnection::class,
             'perf.insight.class'            => Insight::class,
+            'translator'                    => Translator::class,
         ]);
+    }
+
+    private function registerTranslationServices()
+    {
+        // Register the Translator service as a singleton.
+        $this->singleton(Translator::class, function ($app) {
+            $locale = $app->configurations['app']['locale'] ?? 'en';
+            $fallbackLocale = $app->configurations['app']['fallback_locale'] ?? 'en';
+            $loaders = [
+                new PhpArrayLoader(),
+                new JsonLoader(),
+            ];
+            return new Translator($locale, $fallbackLocale, $loaders, $app->resolve(Logger::class));
+        });
+
     }
 
     private function registerTransportServices()
