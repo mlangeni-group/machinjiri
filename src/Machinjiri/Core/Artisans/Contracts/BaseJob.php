@@ -181,7 +181,7 @@ abstract class BaseJob implements JobInterface
     /**
      * Called when the job fails
      */
-    public function failed(JobException $exception): void
+    public function failed(\Throwable $exception): void
     {
         $this->getLogger()->error('Job permanently failed', [
             'name'       => $this->getName(),
