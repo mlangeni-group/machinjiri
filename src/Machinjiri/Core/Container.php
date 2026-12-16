@@ -7,8 +7,6 @@ namespace Mlangeni\Machinjiri\Core;
 use Closure;
 use Mlangeni\Machinjiri\Core\Artisans\Events\EventListener;
 use Mlangeni\Machinjiri\Core\Artisans\Logging\{Logger, LoggerFactory};
-use Mlangeni\Machinjiri\Core\Database\Config\DatabaseConfiguration;
-use Mlangeni\Machinjiri\Core\Database\DatabaseConnection;
 use Mlangeni\Machinjiri\Core\Exceptions\BindingResolutionException;
 use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
