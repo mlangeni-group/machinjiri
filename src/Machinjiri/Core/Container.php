@@ -131,7 +131,6 @@ class Container
         // Requires $this->coreConfig (populated by initialize()).
         $this->configurationLoader = new ConfigurationLoader($this->coreConfig);
 
-        $this->dbConnect();
         $this->loadServiceContainer();
     }
 
