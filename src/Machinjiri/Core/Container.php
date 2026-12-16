@@ -962,11 +962,6 @@ class Container
     // Internal services
     // =================================================================
 
-    protected function dbConnect(): void
-    {
-        
-    }
-
     public static function systemLogger(string $logFile, bool $event = false): Logger
     {
         return LoggerFactory::system($logFile, 'framework', $event);
