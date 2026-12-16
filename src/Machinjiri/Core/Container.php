@@ -7,8 +7,6 @@ namespace Mlangeni\Machinjiri\Core;
 use Closure;
 use Mlangeni\Machinjiri\Core\Artisans\Events\EventListener;
 use Mlangeni\Machinjiri\Core\Artisans\Logging\{Logger, LoggerFactory};
-use Mlangeni\Machinjiri\Core\Database\Config\DatabaseConfiguration;
-use Mlangeni\Machinjiri\Core\Database\DatabaseConnection;
 use Mlangeni\Machinjiri\Core\Exceptions\BindingResolutionException;
 use Mlangeni\Machinjiri\Core\Exceptions\MachinjiriException;
 use Mlangeni\Machinjiri\Core\Http\HttpRequest;
@@ -133,7 +131,6 @@ class Container
         // Requires $this->coreConfig (populated by initialize()).
         $this->configurationLoader = new ConfigurationLoader($this->coreConfig);
 
-        $this->dbConnect();
         $this->loadServiceContainer();
     }
 
@@ -961,11 +958,6 @@ class Container
     // =================================================================
     // Internal services
     // =================================================================
-
-    protected function dbConnect(): void
-    {
-        
-    }
 
     public static function systemLogger(string $logFile, bool $event = false): Logger
     {
