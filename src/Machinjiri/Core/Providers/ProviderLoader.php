@@ -374,6 +374,7 @@ final class ProviderLoader
                 \Mlangeni\Machinjiri\Core\Providers\CoreProviders\NotificationServiceProvider::class,
                 \Mlangeni\Machinjiri\Core\Providers\CoreProviders\PerformanceServiceProvider::class,
                 \Mlangeni\Machinjiri\Core\Providers\CoreProviders\TaskSchedulerServiceProvider::class,
+                \Mlangeni\Machinjiri\Core\Providers\CoreProviders\ServicesServiceProvider::class,
             ],
         ];
     }
