@@ -136,6 +136,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->mergeConfigFrom($configDir . 'webhooks.php', 'webhooks');
                 $this->mergeConfigFrom($configDir . 'hashing.php', 'hashing');
                 $this->mergeConfigFrom($configDir . 'encryption.php', 'encryption');
+                $this->mergeConfigFrom($configDir . 'airtel.yaml', 'airtel-service');
             }
         } catch (\Throwable $e) {
             throw new MachinjiriException($e->getMessage(), $e->getCode(), $e);
