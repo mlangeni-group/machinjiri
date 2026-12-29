@@ -15,6 +15,22 @@ Router::get('/hello/{name}', [HomeController::class, 'greeting'], 'greeting');
 Router::dispatch();
 ```
 
+## Contents
+
+- [Why Machinjiri](#why-machinjiri)
+- [Quick start](#quick-start)
+- [Your first request](#your-first-request)
+- [Controllers and views](#controllers-and-views)
+- [Routing in depth](#routing-in-depth)
+- [Everyday commands](#everyday-commands)
+- [Toolkit](#toolkit)
+- [Database](#database)
+- [Project structure](#project-structure)
+- [Advanced topics](#advanced-topics)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License & support](#license--support)
+
 ## Why Machinjiri
 
 - **Fast to learn** — predictable conventions and a small surface area.
@@ -23,7 +39,7 @@ Router::dispatch();
 - **PHP-first** — a familiar, dependency-light experience for PHP 8.4 developers.
 - **Safe-by-default views** — template expressions are HTML-escaped automatically.
 
-## Start building
+## Quick start
 
 ### Requirements
 
@@ -32,24 +48,17 @@ Router::dispatch();
 | PHP | 8.4 or newer |
 | Composer | 2.0 or newer |
 
-Machinjiri uses common PHP extensions such as PDO, cURL, JSON, and OpenSSL. FTP and LDAP integrations require their respective PHP extensions. Database access also requires a supported PDO driver.
+Common PHP extensions: PDO, cURL, JSON, OpenSSL. FTP/LDAP integrations need their extensions. Database access needs a supported PDO driver.
 
 ### Create an application
 
-Install the Machinjiri installer:
-
 ```bash
 composer global require machinjiri/installer
-```
-
-Create a project:
-
-```bash
 machinjiri create hello-machinjiri
 cd hello-machinjiri
 ```
 
-If the `machinjiri` command is not found, add Composer's global `bin` directory to your `PATH`.
+If `machinjiri` is not found, add Composer's global `bin` directory to your `PATH`.
 
 ### Run it
 
@@ -57,7 +66,7 @@ If the `machinjiri` command is not found, add Composer's global `bin` directory 
 php artisan run:dev
 ```
 
-Open <http://localhost:3000>. The development server stays attached to your terminal; press `Ctrl+C` to stop it.
+Open <http://localhost:3000>. The dev server stays attached; press `Ctrl+C` to stop.
 
 ## Your first request
 
@@ -75,7 +84,7 @@ Router::get('/', function () {
 Router::dispatch();
 ```
 
-That is enough for a first response. A named route can also be reused throughout the application:
+Reuse named routes anywhere:
 
 ```php
 $homeUrl = Router::route('home');
@@ -83,9 +92,9 @@ $homeUrl = Router::route('home');
 
 ## Controllers and views
 
-Keep route definitions focused and move application logic into controllers.
+Keep routes thin; move logic into controllers.
 
-Create `app/Http/Controllers/HomeController.php`:
+`app/Http/Controllers/HomeController.php`:
 
 ```php
 <?php
@@ -108,7 +117,7 @@ class HomeController extends AbstractController
 }
 ```
 
-Point the home route to the controller:
+Point the route to it:
 
 ```php
 use App\Http\Controllers\HomeController;
@@ -116,7 +125,7 @@ use App\Http\Controllers\HomeController;
 Router::get('/', [HomeController::class, 'index'], 'home');
 ```
 
-Create `resources/views/home.view.php`:
+`resources/views/home.view.php`:
 
 ```html
 <!doctype html>
@@ -135,9 +144,9 @@ Create `resources/views/home.view.php`:
 </html>
 ```
 
-`{{ $title }}` renders and HTML-escapes a value. Use `{!! $html !!}` only when you intentionally need to render trusted, already-sanitized HTML.
+`{{ $title }}` renders and HTML-escapes. Use `{!! $html !!}` only for trusted, already-sanitized HTML.
 
-Layouts, reusable components, and named slots compose from view templates:
+Layouts, components, and named slots:
 
 ```php
 @component('components.card', ['title' => $title])
@@ -148,9 +157,9 @@ Layouts, reusable components, and named slots compose from view templates:
 @endcomponent
 ```
 
-Component templates use the `.frag.php` extension. Their default content is available as `{{ $slot }}` and named content as `{{ $slots['header'] }}`. Slot content is trusted markup captured from the template; continue to escape ordinary data with `{{ ... }}`.
+Component templates use `.frag.php`. Default content is `{{ $slot }}`; named content is `{{ $slots['header'] }}`. Slot content is trusted markup captured from the template; escape ordinary data with `{{ ... }}`.
 
-For request-specific shared values, locale, and composers, pass a `ViewContext` rather than changing process-wide defaults:
+Request-specific shared values, locale, composers via `ViewContext`:
 
 ```php
 $context = (new ViewContext(['account' => $account], 'fr', [
@@ -162,9 +171,9 @@ $context = (new ViewContext(['account' => $account], 'fr', [
 $html = View::make('account', [], $context)->render();
 ```
 
-`@lang('account.welcome', ['name' => $account->name])` escapes translated output. `@choice('cart.items', $count)` supports `zero`, `one`, and `other` translation forms. `@json($value)` uses script-safe JSON flags. Views may also define custom directives with `View::directive('uppercase', fn (string $expression) => '...')`; the callback receives the original expression and must return trusted PHP source.
+`@lang('account.welcome', ['name' => $account->name])` escapes translated output. `@choice('cart.items', $count)` supports `zero`, `one`, `other`. `@json($value)` uses script-safe JSON flags. Custom directives: `View::directive('uppercase', fn (string $expression) => '...')` — callback receives the original expression and must return trusted PHP source.
 
-For production assets, configure the build output directory and its Vite-style manifest once:
+Production assets:
 
 ```php
 View::setAssetsPath('/var/www/app/public/build');
@@ -173,11 +182,11 @@ View::setAssetManifest('/var/www/app/public/build/manifest.json');
 View::setCspNonce($requestNonce);
 ```
 
-Then `@assetEntry('src/app.js')` emits manifest-backed stylesheet, module-preload, and module-script tags, including manifest integrity metadata where available. Existing `asset()`, `style()`, and `script()` calls remain supported.
+Then `@assetEntry('src/app.js')` emits manifest-backed stylesheet, module-preload, and module-script tags (with integrity metadata where available). `asset()`, `style()`, `script()` remain supported.
 
-`$view->renderTo($writer)` streams simple templates in chunks; templates using layouts, sections, components, or directives are buffered to preserve their rendering semantics. For expensive fragments, `View::rememberFragment($key, $ttl, $render, $varyBy)` caches trusted rendered HTML. Always include every user-, tenant-, and permission-specific input in `$varyBy`; the current locale and CSP nonce are included automatically.
+`$view->renderTo($writer)` streams simple templates in chunks; templates using layouts/sections/components/directives are buffered. `View::rememberFragment($key, $ttl, $render, $varyBy)` caches trusted rendered HTML. Include all user/tenant/permission inputs in `$varyBy`; current locale and CSP nonce are included automatically.
 
-## Routes that do more
+## Routing in depth
 
 Route parameters are passed to controller methods:
 
@@ -198,7 +207,7 @@ Router::get('/hello/{name}', [HomeController::class, 'greeting'], 'greeting');
 
 Visit <http://localhost:3000/hello/Ada>.
 
-Common routing options include:
+Common options:
 
 ```php
 Router::get('/users', $handler);
@@ -211,41 +220,35 @@ Router::group(['prefix' => '/api'], function () {
 Router::fallback($handler);
 Router::resource('posts', PostsController::class);
 ```
+
 ## Everyday commands
 
-Run these from the application directory:
+From the application directory:
 
 ```bash
-# Discover available Artisan commands
-php artisan list
-
-# Start the development server
-php artisan run:dev
-
-# Run the test suite
-composer test
-
-# Check framework conventions and application code
-php artisan advocate
+php artisan list          # discover Artisan commands
+php artisan run:dev       # dev server
+composer test             # test suite
+php artisan advocate      # conventions check
 ```
 
 ## Toolkit
 
 | Area | What you can build |
 | --- | --- |
-| Routing | HTTP methods, parameters, named routes, route groups, middleware, CORS |
-| Views | Compiled templates, layouts, sections, includes, stacks, and directives |
-| Database | Query builder, migrations, schema builder, seeders, and factories |
-| Security | Sessions, cookies, password hashing, CSRF protection, encryption |
-| Jobs | Queues, delayed work, bulk dispatching, and queue workers |
+| Routing | HTTP methods, parameters, named routes, groups, middleware, CORS |
+| Views | Compiled templates, layouts, sections, includes, stacks, directives |
+| Database | Query builder, migrations, schema builder, seeders, factories |
+| Security | Sessions, cookies, password hashing, CSRF, encryption |
+| Jobs | Queues, delayed work, bulk dispatching, workers |
 | Scheduling | Repeating and persistent scheduled tasks |
 | Integrations | Mail, SMS, USSD, webhooks, Redis, FTP storage, and more |
 
-Keep secrets and environment-specific configuration in `.env`, and keep application code in `app/`, routes in `routes/`, templates in `resources/views/`, and database definitions in `database/`.
+Keep secrets and env config in `.env`; app code in `app/`, routes in `routes/`, templates in `resources/views/`, database in `database/`.
 
 ## Database
 
-Database-backed features use MySQL, PostgreSQL, or SQLite. Install the appropriate PDO driver and configure the connection in `.env`:
+Database features use MySQL, PostgreSQL, or SQLite. Install the right PDO driver and configure `.env`:
 
 ```dotenv
 DB_CONNECTION=mysql
@@ -256,20 +259,32 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-SQLite and MySQL/PostgreSQL versions supported by Machinjiri depend on their respective PHP PDO drivers and server versions.
+Supported versions depend on the PDO driver and server.
 
 ## Project structure
 
 ```text
 app/          Application classes and HTTP logic
 config/       Framework and service configuration
-database/     Migrations, seeders, and factories
+database/     Migrations, seeders, factories
 resources/    Views and frontend assets
-routes/       Web and application route definitions
-storage/      Cached, generated, and runtime files
+routes/       Web and app route definitions
+storage/      Cached, generated, runtime files
 tests/        PHPUnit tests
 public/       Web document root
 ```
+
+## Advanced topics
+
+- **Middleware & CORS**: attach to routes/groups for auth, throttling, cross-origin.
+- **Queues**: dispatch jobs, delay execution, run workers for background processing.
+- **Scheduler**: define repeating/persistent tasks in one place.
+- **Security**: hashed passwords, CSRF tokens, encrypted cookies/sessions.
+- **View caching**: `rememberFragment` for expensive fragments; vary by user/tenant/permissions.
+- **Asset pipeline**: Vite-style manifest with integrity metadata and CSP nonces.
+- **Custom directives**: extend the template compiler with trusted PHP source.
+
+For deeper coverage see the wiki and source under `src/Machinjiri/`.
 
 ## Documentation
 
@@ -280,26 +295,24 @@ public/       Web document root
 
 ## Contributing
 
-We welcome bug reports, documentation improvements, and well-tested pull requests.
+Bug reports, docs improvements, and well-tested PRs welcome.
 
 1. Fork the repository.
 2. Create a focused branch.
-3. Add or update tests for behavioral changes.
+3. Add/update tests for behavioral changes.
 4. Run the relevant test suite.
-5. Open a pull request with a clear description and reproduction steps.
+5. Open a PR with a clear description and reproduction steps.
 
 ```bash
 composer install
 composer test
 ```
 
-Please keep pull requests narrow and preserve the framework's existing conventions.
+Keep PRs narrow and preserve existing conventions.
 
-## License
+## License & support
 
-Machinjiri is distributed under a **proprietary license**. See [LICENSE](LICENSE) for full terms.
-
-## Support
+Machinjiri is distributed under a **proprietary license**. See [LICENSE](LICENSE).
 
 - Email: [precious.lyson@gmail.com](mailto:precious.lyson@gmail.com)
 - GitHub: [@precious-lyson](https://github.com/precious-lyson)
