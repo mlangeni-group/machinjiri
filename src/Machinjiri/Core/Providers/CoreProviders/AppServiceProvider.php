@@ -138,6 +138,9 @@ class AppServiceProvider extends ServiceProvider
                 $this->mergeConfigFrom($configDir . 'encryption.php', 'encryption');
                 $this->mergeConfigFrom($configDir . 'airtel.yaml', 'airtel-service');
             }
+
+            $this->registerUserConfig();
+
         } catch (\Throwable $e) {
             throw new MachinjiriException($e->getMessage(), $e->getCode(), $e);
         }
@@ -147,6 +150,17 @@ class AppServiceProvider extends ServiceProvider
 
         Event::boot($this->app->resolve('app.main.logger'));
 
+    }
+
+    private function registerUserConfig(): void {
+        $configDir      = $this->app->config . '@app/';
+        $registryFile   = 'registry.php';$registryFileYml   = 'registry.yaml';
+
+        if (!is_dir($configDir)) $this->app->resolve(Logger::class)->error('@app directory not found in config');
+        $registry       = realpath($configDir . $registryFile) ?: realpath($configDir . $registryFileYml);
+        if (!$registry) $this->app->resolve(Logger::class)->error('@app registry in config does not exists');
+        
+        $this->mergeConfigFrom($registry, '@app');
     }
 
     /**
