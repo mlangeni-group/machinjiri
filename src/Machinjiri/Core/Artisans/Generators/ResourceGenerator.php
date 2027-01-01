@@ -181,7 +181,7 @@ class $className extends AbstractMiddleware
         HttpResponse \$response,
         callable \$next,
         array \$params = []
-    ) {
+    ): mixed {
         // Your middleware logic here.
         // Example: authentication, logging, CORS, etc.
         
