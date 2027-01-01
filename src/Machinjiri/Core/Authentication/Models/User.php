@@ -9,33 +9,40 @@ class User extends AbstractModel implements Authenticatable
 {
     protected string $table = 'users';
     protected string $primaryKey = 'id';
-    protected array $fillable = ['name', 'email', 'password', 'remember_token', 'role', 'permissions'];
+    protected array $fillable = ['name', 'email', 'avatar_url'];
     protected array $hidden = ['password', 'remember_token'];
     protected array $casts = [
+        'password' => 'string',
         'permissions' => 'array',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
-    protected static bool $cacheEnabled = false;
 
     // --- Authenticatable methods ---
 
     public function getAuthIdentifier(): mixed
     {
-        $identifier = $this->getAttribute($this->getAuthIdentifierName());
-        if ($identifier === null) {
-            $query = (!$this->cacheEnabled) ? $this->newQuery() : $this->newCachedQuery() ;
-            $result = $query->select([$this->getAuthIdentifierName()])
-                        ->where('email', '=', $this->getAuthEmail())
-                        ->first();
-            $identifier = $result[$this->getAuthIdentifierName()];
-        }
-        return $identifier;
+        return $this->getAttribute($this->getAuthIdentifierName());
     }
     
     public function getAuthPassword(): string
     {
         return $this->getAttribute('password') ?? '';
+    }
+
+    public function setAuthPassword(string $passwordHash): void
+    {
+        $this->setAttribute('password', $passwordHash);
+    }
+
+    public function setRole(string $role): void
+    {
+        $this->setAttribute('role', $role);
+    }
+
+    public function setPermissions(array $permissions): void
+    {
+        $this->setAttribute('permissions', $permissions);
     }
 
     public function getAuthEmail(): string
@@ -73,11 +80,11 @@ class User extends AbstractModel implements Authenticatable
     public function hasPermission(string $permission): bool
     {
         $permissions = $this->getAttribute('permissions') ?? [];
-        return in_array($permission, $permissions);
+        return is_array($permissions) && in_array($permission, $permissions, true);
     }
 
     // Magic accessors to support legacy code
-    public function __get($name): mixed
+    public function __get(string $name): mixed
     {
         return $this->getAttribute($name);
     }

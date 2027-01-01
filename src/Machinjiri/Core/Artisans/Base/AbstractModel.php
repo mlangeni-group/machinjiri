@@ -116,7 +116,28 @@ abstract class AbstractModel implements JsonSerializable
 
     protected static function bootTraits(): void
     {
-        // Future trait support
+        $traits = [];
+        $collectTraits = static function (string $class) use (&$collectTraits, &$traits): void {
+            foreach (class_uses($class) ?: [] as $trait) {
+                if (isset($traits[$trait])) {
+                    continue;
+                }
+
+                $traits[$trait] = true;
+                $collectTraits($trait);
+            }
+        };
+
+        for ($class = static::class; $class; $class = get_parent_class($class)) {
+            $collectTraits($class);
+        }
+
+        foreach (array_keys($traits) as $trait) {
+            $bootMethod = 'boot' . basename(str_replace('\\', '/', $trait));
+            if (method_exists(static::class, $bootMethod)) {
+                forward_static_call([static::class, $bootMethod]);
+            }
+        }
     }
 
     protected static function resolveEventDispatcher(): void
@@ -277,6 +298,19 @@ abstract class AbstractModel implements JsonSerializable
         $className = end($parts);
         $snake = strtolower(preg_replace('/(?<!^)[A-Z]/', '_$0', $className));
         return $snake . 's';
+    }
+
+    /**
+     * Hydrate trusted persisted data without applying mass-assignment rules.
+     */
+    public static function hydrate(array $attributes): static
+    {
+        $model = new static();
+        $model->forceFill($attributes);
+        $model->original = $model->attributes;
+        $model->exists = true;
+
+        return $model;
     }
 
     // -------------------------------------------------------------------------
