@@ -180,7 +180,8 @@ class ThirdPartyAuth
                 $this->config['redirect_uri'] . '?provider=' . $provider,
                 $endpoints['authorization'],
                 $endpoints['token'],
-                $this->config['scopes'][$provider] ?? []
+                $this->config['scopes'][$provider] ?? [],
+                $endpoints['revoke'] ?? null
             );
             
         }
@@ -201,7 +202,8 @@ class ThirdPartyAuth
         string $redirectUri,
         string $authorizationEndpoint,
         string $tokenEndpoint,
-        array $scopes
+        array $scopes,
+        ?string $revocationEndpoint = null
     ): OAuth {
         $oauth = new OAuth(
             $clientId,
@@ -213,12 +215,9 @@ class ThirdPartyAuth
             $this->session,
             $this->cookie,
             $this->httpClient ?? new HttpClient(),
-            $this->logger
+            $this->logger,
+            $revocationEndpoint
         );
-
-        if ($this->queryBuilder) {
-            $oauth->setQueryBuilder($this->queryBuilder);
-        }
 
         return $oauth;
     }
@@ -258,7 +257,7 @@ class ThirdPartyAuth
 
         $this->session->set('auth_provider', $provider);
         $this->log('debug', 'Redirecting to provider: {provider}', ['provider' => $provider]);
-        $this->providers[$provider]->handleAuthorizationRedirect($response);
+        $this->providers[$provider]->handleAuthorizationRedirect($response)->send();
     }
 
     public function handleCallback(HttpRequest $request, ?string $provider = null): array

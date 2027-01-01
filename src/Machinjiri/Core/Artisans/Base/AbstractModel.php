@@ -300,6 +300,19 @@ abstract class AbstractModel implements JsonSerializable
         return $snake . 's';
     }
 
+    /**
+     * Hydrate trusted persisted data without applying mass-assignment rules.
+     */
+    public static function hydrate(array $attributes): static
+    {
+        $model = new static();
+        $model->forceFill($attributes);
+        $model->original = $model->attributes;
+        $model->exists = true;
+
+        return $model;
+    }
+
     // -------------------------------------------------------------------------
     // Magic Accessors
     // -------------------------------------------------------------------------

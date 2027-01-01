@@ -7,12 +7,12 @@ use Mlangeni\Machinjiri\Core\Authentication\Authenticatable;
 use Mlangeni\Machinjiri\Core\Authentication\Session;
 use Mlangeni\Machinjiri\Core\Authentication\Cookie;
 use Mlangeni\Machinjiri\Core\Authentication\UserProviders\UserProvider;
+use Mlangeni\Machinjiri\Core\Authentication\UserProviders\CredentialAuthenticator;
 use Mlangeni\Machinjiri\Core\Security\Hashing\Hasher;
 use Mlangeni\Machinjiri\Core\Artisans\Events\EventListener;
 use Mlangeni\Machinjiri\Core\Artisans\Logging\Logger;
 use Mlangeni\Machinjiri\Core\Artisans\Caching\CacheManager;
 use Mlangeni\Machinjiri\Core\Exceptions\AuthenticationException;
-use Mlangeni\Machinjiri\Core\Authentication\Models\LdapModel;
 
 class SessionGuard implements Guard
 {
@@ -103,17 +103,24 @@ class SessionGuard implements Guard
 
     public function validate(array $credentials): bool
     {
+        if ($this->provider instanceof CredentialAuthenticator) {
+            $user = $this->provider->authenticateCredentials($credentials);
+            if ($user === null) {
+                $this->logger->info('User not found or credentials invalid during validation', [
+                    'credentials' => array_keys($credentials),
+                ]);
+                return false;
+            }
+
+            $this->user = $user;
+            return true;
+        }
+
         $user = $this->provider->retrieveByCredentials($credentials);
 
         if ($user === null) {
             $this->logger->info('User not found during validation', ['credentials' => array_keys($credentials)]);
             return false;
-        }
-
-        if ($user instanceof LdapModel) {
-            $this->logger->info('LDAP user found during validation', ['username' => $user->getAuthIdentifier()]);
-            $this->user = $user;
-            return true;
         }
 
         if ($user && $this->hasher->verify($credentials['password'] ?? '', $user->getAuthPassword())) {
@@ -134,10 +141,12 @@ class SessionGuard implements Guard
 
     public function attempt(array $credentials, bool $remember = false): bool
     {
-        $user = $this->provider->retrieveByCredentials($credentials);
         if ($this->validate($credentials)) {
-            $this->login($user, $remember);
-            return true;
+            $user = $this->user;
+            if ($user !== null) {
+                $this->login($user, $remember);
+                return true;
+            }
         }
         $this->logger->warning('Authentication attempt failed', ['credentials' => array_keys($credentials)]);
         $this->events->trigger('auth.failed', $credentials);

@@ -6,3 +6,4 @@
 !/tests/Unit/SmsTransportTest.php
 !/tests/Unit/FileSystemTest.php
 !/tests/Unit/ContainerConfigTest.php
+!/tests/Unit/AuthenticationModelsTest.php

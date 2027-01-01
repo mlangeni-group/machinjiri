@@ -3,6 +3,7 @@
 namespace Mlangeni\Machinjiri\Core\Authentication\UserProviders;
 
 use Mlangeni\Machinjiri\Core\Authentication\Authenticatable;
+use Mlangeni\Machinjiri\Core\Artisans\Base\AbstractModel;
 use Mlangeni\Machinjiri\Core\Database\Builders\QueryBuilder;
 use Mlangeni\Machinjiri\Core\Artisans\Events\EventListener;
 use Mlangeni\Machinjiri\Core\Artisans\Logging\Logger;
@@ -114,10 +115,20 @@ class DatabaseUserProvider implements UserProvider
 
     protected function hydrateModel(array $data): Authenticatable
     {
-        $model = new $this->model($data);
-        if (method_exists($model, 'exists')) {
-            $model->exists = true;
+        $modelClass = $this->model;
+        if (is_subclass_of($modelClass, AbstractModel::class)) {
+            $model = $modelClass::hydrate($data);
+            if (!$model instanceof Authenticatable) {
+                throw new AuthenticationException('The configured user model must implement Authenticatable.');
+            }
+            return $model;
         }
+
+        $model = new $modelClass($data);
+        if (!$model instanceof Authenticatable) {
+            throw new AuthenticationException('The configured user model must implement Authenticatable.');
+        }
+
         return $model;
     }
 }
